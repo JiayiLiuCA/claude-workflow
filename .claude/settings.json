@@ -1,7 +1,4 @@
 {
-  "env": {
-    "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"
-  },
   "hooks": {
     "PreToolUse": [
       {
@@ -31,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/clear-phase.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/announce-phase.js\" new"
           }
         ]
       },

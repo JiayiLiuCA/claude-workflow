@@ -72,25 +72,30 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 
 - 知识先放进代码：类型写全，名字表达意图，取值约束用 schema / enum 表达，不用魔法字符串。
 - 功能性行为都要有自动化测试，edge case 也写成测试，测试名描述行为，如 `test_scanned_pdf_falls_back_to_ocr`。想知道某功能的行为，先搜它的测试名。UI 的功能性行为（点了之后发生什么、表单校验、路由、数据展示、错误呈现）用 component test 或 e2e 测；审美（视觉、动效、手感）不写测试，由用户把握。
-- 测试从对外入口调用并读回结果：API、页面、被其他文件调用的函数；不查表，不读内部状态。
+- 一条行为只在能测到它的最低一层测全：纯逻辑的各分支在单测，数据层的规则、权限与错误码在集成 / API 测试，界面的交互、校验与错误呈现在 component test。e2e 只测下层碰不到的（页面入口与守卫、路由与跳转、跨页面流程、只有真浏览器才有的布局与滚动）；下层已测全的规则在页面上只走一条代表路径证明接上了。写 e2e 前先按测试名搜下层，已有的不重写。
+- 测试从对外入口调用并读回结果：API、页面、被其他文件调用的函数；不查表核对结果，不读内部状态。
 - 只 mock 外部服务、当前时间、随机数；数据库用测试实例。
 - 期望结果写成事先确定的具体值（`15`、`404`），不用被测逻辑计算；无法预知的值（生成的 ID）检查它该满足的条件（非空、不重复）。
+- 测试数据要让错的实现失败：测分页、上限、截断时数据越过边界（多于一页、多于上限）；测「不属于这一份」用另一份里真有的行，不用不存在的 id；测排序时输入写成乱序，也不恰好是期望的倒序；锁定返回的形状时列全字段，部分匹配只用在有意只看部分字段处。
+- 只断言「没有」的测试（某段字不出现、条数为 0）：同一用例或同一文件里要有它在该有时出现的正向断言，否则界面文字一改它就恒过。
 - [自动] 验收测试先失败后通过：实现前运行一次，须因结果不符而失败，导入或语法错误不算（需要时先写返回空值的空壳）。验证既有行为不变的除外。
 - 注释只写两种：故意为之、看起来像 bug 的写法的原因；会被其他功能调用的函数的契约，即失败时返回什么、单位、副作用。
 - 不写复述代码的注释、教程式说明、为文档生成器写的长篇 docstring、注释掉的旧代码、文件头的作者与日期。
-- 改代码时同步改相关注释，过期注释按 bug 处理。
+- 改代码时同步改相关注释与测试，过期注释、名字说的情形已不成立的测试、被代码静默忽略的测试输入都按 bug 处理。
 ~~~
+
+这一节也是 execute 审查里测试检查（`test-check` skill）的判据：它只报引得出这一节某一句的问题，所以上面各条都要写进每一份 rule，不删减。
 
 有 design reference 时在前端 rule 写「设计稿」一节：
 
-- `/design-draft` 产出的（有 `tokens.css` 与 README 页面对照表）：不抄数值与组件清单。写明：做页面前先读 `docs/design-reference/README.md`（设计原则、页面对照表），再读对应页面稿；组件按 `components.html` 的变体与状态实现，页面稿里没有的先复用已有组件；Step 0 把 `tokens.css` 接进样式代码后两边同步维护，新增组件库里没有的公用组件、改已有组件的样子或样式数值时，同一个提交里更新设计稿的 `components.css`、`components.html`、README 组件表与 `tokens.css`（execute-step 收尾第 2 步），两边不一致时以代码为准。
+- `/design-draft` 产出的（有 `tokens.css` 与 README 页面对照表）：不抄数值与组件清单。写明：做页面前先读 `docs/design-reference/README.md`（设计原则、页面对照表），再读对应页面稿；组件按 `components.html` 的变体与状态实现，页面稿里没有的先复用已有组件；Step 0 把 `tokens.css` 接进样式代码后两边同步维护，新增组件库里没有的公用组件、改已有组件的样子或样式数值时，同一个提交里更新设计稿的 `components.css`、`components.html`、README 组件表与 `tokens.css`（execute-step「段」第四步第 2 条），两边不一致时以代码为准。
 - 其他格式（Figma 导出、截图等）：逐个阅读，把使用原则、**实际出现**的 design tokens（颜色 / 字体 / 间距 / 圆角 / 阴影，标注来源文件，不自行发挥）、核心复用组件清单（布局壳 / 表格 / 表单控件 / 状态进度 / modal 等）写进这一节。
 
 没有则在前端 rule 注明 UI 规范待定。
 
 # 第五步：CI
 
-把 `.github/ci.yml.example` 按技术栈改写为 `.github/workflows/ci.yml`（测试 job + 类型检查 / 构建 job，有 UI 时加 e2e job），然后删除 `.example`。技术栈未定的部分留注释占位。push 时若提示 OAuth token 缺 `workflow` scope，提示用户执行 `gh auth refresh -s workflow` 后重推。
+把 `.github/ci.yml.example` 按技术栈改写为 `.github/workflows/ci.yml`（测试 job + 类型检查 / 构建 job，有 UI 时加 e2e job），然后删除 `.example`。已有 CI 的项目不重写 job，只照模板开头改触发条件与 `paths-ignore`，workflow 文件名改成 `ci.yml`。技术栈未定的部分留注释占位。文件名与模板开头的触发条件（推 main、`feat/step-**`、`fix/**` 时跑，`paths-ignore` 四行）照留：execute、close 与 hotfix 用 `scripts/ci-wait.sh` 等 step 分支上那一轮的结果，它按 `ci.yml` 这个名字与代码指纹（`scripts/ci-code-hash.sh`）找 run；要改 `paths-ignore`，`scripts/ci-code-hash.sh` 里去掉的路径同步改。不用 GitHub Actions 的项目，把这两个脚本换成等价的「等这份代码的 CI 结果」并保持退出码（0 通过、1 没过、2 没找到）。push 时若提示 OAuth token 缺 `workflow` scope，提示用户执行 `gh auth refresh -s workflow` 后重推。
 
 # 第六步：CLAUDE.md
 
@@ -102,7 +107,7 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 
 - app 能启动，走通一次端到端调用（如前端调后端 ping / CLI 跑通空命令）
 - DB 初始化 + migration 机制就位（如适用）
-- 测试基础设施就位：单测与 API 测试框架各跑通一个用例；有 UI 时 e2e 框架跑通一个打开首页的用例，并能把截图存到 `.claude/verify/`；CI 全部跑。后续每个 step 的验收默认写成这些框架里的测试
+- 测试基础设施就位：单测与 API 测试框架各跑通一个用例；有 UI 时 e2e 框架跑通一个打开首页的用例，并能把截图存到 `.claude/verify/`；CI 全部跑，且推 step 分支就触发（execute 末尾 `bash scripts/ci-wait.sh` 等得到这一轮的结果；无 origin 的项目这半句留到有 origin 后验）。后续每个 step 的验收默认写成这些框架里的测试
 - design tokens 落进样式系统（如适用）：`/design-draft` 产出的按 TECH「样式系统」接入 `tokens.css`
 - 「待决」中标「Step 0 决定」的选型在 Plan 中定下并写明理由
 
@@ -116,4 +121,4 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 4. ❓ 需要用户拍板的清单
 5. 👉 review 确认后提交，并开始 Step 0
 
-用户 review 确认后：去掉路线图的 DRAFT 标记，Step 0 状态改为「plan 已定稿」，在 main commit（`Bootstrap: 实例化 planning 文档`）并 push（无 origin 跳过），然后从 main 建 `feat/step-00-skeleton` 分支，提示下一步 `/execute-step 0`（Step 0 的 plan 已在本阶段生成，无需再跑 plan-step）。
+用户 review 确认后：去掉路线图的 DRAFT 标记，Step 0 状态改为「plan 已定稿」，在 main commit（`Bootstrap: 实例化 planning 文档`）并 push（无 origin 跳过；main 受保护时按 CLAUDE.md「Git 约定」走分支 + PR，合并后再往下做），然后从 main 建 `feat/step-00-skeleton` 分支，提示下一步 `/execute-step 0`（Step 0 的 plan 已在本阶段生成，无需再跑 plan-step）。
