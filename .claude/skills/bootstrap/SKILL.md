@@ -94,7 +94,7 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 - `/design-draft` 产出的（有 `tokens.css` 与 README 页面对照表）：不抄数值与组件清单。写明：做页面前先读 `docs/design-reference/README.md`（设计原则、页面对照表），再读对应页面稿；组件按 `components.html` 的变体与状态实现，页面稿里没有的先复用已有组件；Step 0 把 `tokens.css` 接进样式代码后两边同步维护，新增组件库里没有的公用组件、改已有组件的样子或样式数值时，同一个提交里更新设计稿的 `components.css`、`components.html`、README 组件表与 `tokens.css`（execute-step「段」第四步第 2 条），两边不一致时以代码为准。
 - 其他格式（Figma 导出、截图等）：逐个阅读，「设计稿」一节只写设计稿放在哪、哪个页面对哪一份；抄下来的使用原则、**实际出现**的 design tokens（颜色 / 字体 / 间距 / 圆角 / 阴影，标注来源文件，不自行发挥）、核心复用组件清单（布局壳 / 表格 / 表单控件 / 状态进度 / modal 等）写进 `<layer>-design.md`，`paths` 写界面文件（组件与样式文件），「设计稿」一节留一句指路。
 
-没有则在前端 rule 注明 UI 规范待定。
+没有则在前端的 `<layer>.md` 注明 UI 规范待定。
 
 # 第五步：CI
 

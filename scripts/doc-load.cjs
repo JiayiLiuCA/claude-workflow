@@ -53,6 +53,7 @@ const isBare = (glob) => !/[*?[{]/.test(glob);
  */
 function globToRegExp(glob) {
   let g = normGlob(glob);
+  if (!isBare(g) && g.endsWith("/")) g += "**";
   if (isBare(g)) return new RegExp("^" + g.replace(/\/+$/, "").replace(/[.+^$()|\\}\]]/g, "\\$&") + "(?:/.*)?$");
   const conv = (s) => {
     let out = "";
@@ -113,6 +114,9 @@ function parsePaths(text) {
     return (quoted ? quoted[2] : noComment(t)).trim();
   };
   let rest = noComment(lines[i].replace(/^paths\s*:/, "")).trim();
+  // 整句加了引号的逗号分隔写法（"a/**, b/**"）：先去掉外层引号再切
+  const whole = /^(["'])([^"']*)\1$/.exec(rest);
+  if (whole && whole[2].includes(",")) rest = whole[2];
   let items = [];
   if (rest.startsWith("[")) {
     for (let j = i + 1; !rest.includes("]") && j < lines.length; j++) rest += noComment(lines[j]);
@@ -243,7 +247,10 @@ function measure(root, files, tracked) {
     dead: model.rules.filter((r) => !tracked.some((f) => r.res.some((re) => re.test(f)))).map((r) => r.file),
     bareDirs: model.rules.flatMap((r) =>
       r.globs
-        .filter((g) => isBare(normGlob(g)) && tracked.some((f) => f.startsWith(normGlob(g).replace(/\/+$/, "") + "/")))
+        .filter((g) => {
+          const n = normGlob(g);
+          return isBare(n) ? tracked.some((f) => f.startsWith(n.replace(/\/+$/, "") + "/")) : n.endsWith("/");
+        })
         .map((g) => `${r.file}（${g}）`),
     ),
     unscoped: fixed.map((d) => d.file).filter((f) => f.startsWith(".claude/rules/")),
@@ -264,7 +271,7 @@ function format(result, scope) {
     }
   }
   lines.push(`paths 匹配不到任何已跟踪文件的 rule：${result.dead.join("、") || "无"}`);
-  lines.push(`paths 写成目录、没带 /** 的（这里按目录下全部文件算，改成「目录/**」）：${result.bareDirs.join("、") || "无"}`);
+  lines.push(`paths 写成目录或以 / 结尾、没带 /** 的（这里按目录下全部文件算，改成「目录/**」）：${result.bareDirs.join("、") || "无"}`);
   lines.push(`没有 paths、每个会话都读进的 rule：${result.unscoped.join("、") || "无"}`);
   return lines.join("\n");
 }

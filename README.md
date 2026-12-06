@@ -351,7 +351,7 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 │   ├── ci-wait.sh                   # 等 HEAD 这份代码在当前分支上那一轮 CI 的结果（execute / close / hotfix 调用）
 │   ├── ci-code-hash.sh              # 代码指纹：全部文件去掉不触发 CI 的路径后取 hash，ci-wait 按它找 run
 │   ├── doc-load.cjs                 # 量读写代码时自动读进多少文档（close 调用；--all 量整个项目）
-│   └── doc-load.test.cjs            # doc-load 自测（node 运行，46 用例，需要 git）
+│   └── doc-load.test.cjs            # doc-load 自测（node 运行，49 用例，需要 git）
 └── .github/ci.yml.example           # CI 模板：推 step 分支与 main 时跑测试、类型检查 / 构建、e2e（bootstrap 实例化为 workflows/ci.yml）
 ```
 
