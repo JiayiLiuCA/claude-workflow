@@ -29,7 +29,7 @@ arguments: [step]
 
 ARCHITECTURE 已自动加载，不用再读。局部规则在读写其 `paths` 里的文件时自动加载；本 step 的新代码（新功能、已有功能第一次做某类事）不在其中，按索引的「规则」一列判断受哪几条约束，读其正文。另外只读下面这些，定位读取，不通读：
 
-1. OVERVIEW：路线图中 Step {N} 的条目、「待决」中相关项；所属 milestone 的前置提示文件（`docs/planning/MILESTONES/NN-<slug>.md`，没有这份文件就是没有提示）里「整个 milestone」与 Step {N} 两节，别的 step 的小节不读
+1. OVERVIEW：路线图中 Step {N} 的条目、「待决」中相关项；Step {N} 所属 milestone 的前置提示文件（`docs/planning/MILESTONES/MM-<slug>.md`，MM 是补零到两位的 milestone 编号；没有这份文件就是没有提示）里「整个 milestone」与 Step {N} 两节，别的 step 的小节不读
 2. step 文件的「决议」节（如有：上次中断或重跑 plan 时留下的）：plan 必须遵守
 3. 相关代码：先用系统地图找到涉及的功能目录，再读其中的 model / migration / 路由 / 组件 / service。想了解既有行为先搜测试名。域笔记在读到对应功能的代码时自动加载；plan 要推翻其中的规则须在 Plan 里明写
 4. 涉及前端时：`docs/design-reference/README.md` 页面对照表里本 step 涉及的页面稿；没有对照表的按前端代码规范「设计稿」一节找。页面没有设计稿（列在「未覆盖」或表里没有）时，Plan 写明按已有组件与样式做，视觉留给 step 验收的 [手动] 审美项。要新增组件库里没有的公用组件，在「范围内」列出，execute 收尾时加进设计稿的组件库
@@ -41,7 +41,7 @@ ARCHITECTURE 已自动加载，不用再读。局部规则在读写其 `paths` �
 
 域笔记或 ARCHITECTURE 与实际代码不一致时**以代码为准**，就地修正文档（本阶段可写），写进本阶段 commit 正文。
 
-提前 plan 时，step 文件以外的文档（OVERVIEW、ARCHITECTURE、`.claude/rules/`、域笔记）一律不改，留到定稿：Step M 收尾时会改同一批文件，先改了合并时冲突。要改的写进 Plan 节末尾的「定稿时改」小节（一条一行：改哪个文件、改什么），第四步拍板的路线图变更同样写进去。
+提前 plan 时，step 文件以外的文档（OVERVIEW、前置提示文件、ARCHITECTURE、`.claude/rules/`、域笔记）一律不改，留到定稿：Step M 收尾时会改同一批文件，先改了合并时冲突。要改的写进 Plan 节末尾的「定稿时改」小节（一条一行：改哪个文件、改什么），第四步拍板的路线图变更同样写进去。
 
 # 第三步：拍板
 
@@ -72,7 +72,7 @@ Plan 的「目标」必须是路线图条目的细化，不得扩展：
 - **范围小于条目**（有意推迟）：推迟部分写进「范围外」并注明去向（哪个 step 或待定）。
 - **超出条目或目标变了**：超出部分不进「范围内」，在总结里列为「路线图变更」交用户拍板；同意则先改路线图再定稿 plan，不同意则进「范围外」。
 
-改路线图遵守 OVERVIEW「路线图」开头的规则，原因写进本阶段 commit 正文。
+改路线图遵守 OVERVIEW「路线图」开头的规则，动到的 step 的前置提示跟着条目挪（planning-docs「OVERVIEW 与前置提示」），原因写进本阶段 commit 正文。
 
 # 第五步：写 Plan 节
 

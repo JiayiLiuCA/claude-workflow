@@ -31,7 +31,7 @@ arguments: [step]
 
 把 commit 正文（偏离 / 临场决策 / 遗留）、「文档影响」、用户的手动变更说明逐条按「信息去处」分配，列成清单，每条一行：
 
-- 遗留与给后续的提示（前置提示）：写进所属 milestone 的前置提示文件 `docs/planning/MILESTONES/NN-<slug>.md`（没有就新建，写法见 planning-docs「OVERVIEW 与前置提示」）里目标 step 的小节；目标还没拆成 step 的，写进「整个 milestone」一节；没有明确目标的进「待决」。还没验收的行为写成「待验收」进「待决」，用产品语言写明预期结果
+- 遗留与给后续的提示（前置提示）：写进目标 step 所属 milestone 的前置提示文件 `docs/planning/MILESTONES/MM-<slug>.md`（MM 是补零到两位的 milestone 编号；没有就新建，写法见 planning-docs「OVERVIEW 与前置提示」）里目标 step 的小节；目标还没拆成 step 的，写进它所在 milestone 的「整个 milestone」一节；没有明确目标的进「待决」。还没验收的行为写成「待验收」进「待决」，用产品语言写明预期结果
 - 新增的功能目录、功能间依赖的变化：ARCHITECTURE「系统地图」，每个功能一行，写目录、技术职责、依赖。从 `git diff --stat` 看新目录，从 commit 正文看依赖变化
 - 仍约束后续工作的决定与知识：涉及多个功能的按 planning-docs「ARCHITECTURE」分全局规则与局部规则，局部规则的正文写进 `.claude/rules/<规则名>.md` 并在 ARCHITECTURE 加索引行；单个功能内的进该功能的域笔记。功能目录的 CLAUDE.md 由 execute 写，这里核对，缺了补
 - `paths` 核对：对照 `git diff --stat`，本 step 新增的文件、首次受某条局部规则约束的已有功能的相关文件，要被所受约束的局部规则覆盖；plan 预先加的按实际文件名改，缺的补；所属功能不在索引「约束的功能」里的加上
@@ -47,16 +47,18 @@ arguments: [step]
 
 # 第四步：OVERVIEW
 
+先跑一次 `node scripts/doc-load.cjs`（无 origin 时 `node scripts/doc-load.cjs main`），取它报的「已有功能」每条的字符数与「待决」的条数，第 1、6 条用。
+
 1. **已有功能**：更新或新增相关功能的两三句，每条不超过 planning-docs「OVERVIEW 与前置提示」的字数；这次要改的条目已经超了的，压回两三句：只留用户现在能做什么与明显的限制
-2. **路线图校验**：逐条看后续 step 与 milestone 是否仍成立（依赖、范围、顺序、是否该新增或删除）。有变化按「路线图」开头的规则改，已 plan 未 execute 的标「需重跑 plan」，涉及取舍的停下问用户；原因写进 commit 正文与实录
-3. 删除 Step {N} 的路线图条目，在「已完成」表顶部插入一行：`| {N} | [<标题>](STEPS/{NN}-<slug>.md) | {日期} | <用户得到了什么，一句话> |`；所属 milestone 的 step 全部完成且没有「待拆」的，状态改为「已完成（{日期}，Step x–y）」，删去其「待拆」行。前置提示文件里删掉 Step {N} 的小节（它的提示已由 plan 用过）；milestone 完成时删这份文件，「整个 milestone」一节里还要留给后面的，先挪进下一个 milestone 的文件或「待决」
+2. **路线图校验**：逐条看后续 step 与 milestone 是否仍成立（依赖、范围、顺序、是否该新增或删除）。有变化按「路线图」开头的规则改，动到的 step 的前置提示跟着条目挪（planning-docs「OVERVIEW 与前置提示」），已 plan 未 execute 的标「需重跑 plan」，涉及取舍的停下问用户；原因写进 commit 正文与实录
+3. 删除 Step {N} 的路线图条目，在「已完成」表顶部插入一行：`| {N} | [<标题>](STEPS/{NN}-<slug>.md) | {日期} | <用户得到了什么，一句话> |`；所属 milestone 的 step 全部完成且没有「待拆」的，状态改为「已完成（{日期}，Step x–y）」，只留标题、目标与状态。前置提示文件里删掉 Step {N} 的小节（它的提示已由 plan 用过）；milestone 完成时删这份文件，「整个 milestone」一节里还要留给后面的，先挪进下一个 milestone 的文件或「待决」
 4. 「待决」里预计由路线图中下一个 step 决定的超过 2 条：总结的 👉 里点名这几项，建议跑下一个 step 的 `/plan-step` 时作为特殊关注点先问
 5. 下一个 step 还没拆出：总结里建议下一步 `/roadmap 拆 Milestone X`
 6. 「待决」的条数超过 planning-docs「OVERVIEW 与前置提示」的上限：不自己删，总结的 👉 里列出排在最前面的 5 条，请用户定每条是删、做还是留
 
 # 第五步：压缩检查
 
-1. 运行 `node scripts/doc-load.cjs`（无 origin 时 `node scripts/doc-load.cjs main`）。它列出：开头固定读进的文档；本 step 改过的代码文件带进的每一份文档与字符数；带进最多的一个文件；`paths` 匹配不到任何文件、写成目录没带 `/**`、没有 `paths` 的 rule；OVERVIEW 各节的字符数、「已有功能」每条的字符数、「待决」的条数、各份前置提示文件的字符数。本次碰过（execute 或 close 改过）而它没列到的文档（如这次新建、还没有文件匹配的）另用 `wc -m` 量
+1. 再运行一次 `node scripts/doc-load.cjs`（第三、四步改过文档，数变了）。它列出：开头固定读进的文档；本 step 改过的代码文件带进的每一份文档与字符数；带进最多的一个文件；`paths` 匹配不到任何文件、写成目录没带 `/**`、没有 `paths` 的 rule；OVERVIEW 各节的字符数、「已有功能」每条的字符数、「待决」的条数、各份前置提示文件的字符数。本次碰过（execute 或 close 改过）而它没列到的文档（如这次新建、还没有文件匹配的）另用 `wc -m` 量
 2. 按 planning-docs「压缩」一节判断并执行，各条线的数都在那一节：ARCHITECTURE 与本次碰过的文档超报警线的，压缩或拆开（脚本列出、本次没碰的不压）；带进最多的那个文件超过单个文件的线的，收窄其中 `paths` 过宽的一份；匹配不到文件的 rule 改 `paths` 或删，写成目录的改成 `<目录>/**`；本次碰过的前置提示文件超线的照「压缩」里它的那一条做
 3. 第 2 条动过文档的再跑一次。记下三个数给 PR 的「收尾时定的」：开头固定读进多少、本 step 改的文件带进几份共多少、单个文件最多带进多少
 

@@ -29,7 +29,7 @@ Step 0 在前，之后按顺序列全部 milestone，已完成的也保留。mil
 - 依赖：Step M / 无
 - 状态：未开始 / plan 已定稿 / 需重跑 plan
 
-之前的 step 留给后面的事（前置提示）不写在这里：写进该 milestone 的前置提示文件 `MILESTONES/NN-<slug>.md`，plan 与 roadmap 读它。
+之前的 step 留给后面的事（前置提示）不写在这里：写进该 milestone 的前置提示文件 `MILESTONES/MM-<slug>.md`，plan 与 roadmap 读它。
 
 milestone 完成后只留标题、目标与状态，其余行删去，它的前置提示文件也删；它下面的 step 在各自 close 时已移到「已完成」表。 -->
 

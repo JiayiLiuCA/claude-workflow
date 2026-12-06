@@ -8,7 +8,7 @@ const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { chars, globToRegExp, parsePaths, importsOf, isCode, measure, overviewStats } = require("./doc-load.cjs");
+const { chars, globToRegExp, parsePaths, importsOf, isCode, measure, overviewStats, listItems } = require("./doc-load.cjs");
 
 let failed = 0;
 let total = 0;
@@ -61,6 +61,11 @@ check("文档不算代码文件", !isCode("docs/planning/OVERVIEW.md") && !isCod
 check("其余都算", isCode("src/x/a.ts") && isCode("README.md") && isCode("docs/brief/PRODUCT.md"));
 
 check("字符数按 Unicode 字符", chars("中文a\n") === 4);
+
+// 列表条目
+check("三种列表符号都算一条", same(listItems("- a\n* b\n+ c\n"), ["- a", "* b", "+ c"]));
+check("缩进的子项与隔着空行的缩进行算续行", same(listItems("- a\n  - 子项\n\n  续\n- b\n"), ["- a\n  - 子项\n  续", "- b"]));
+check("紧跟的顶格文字算续行，隔了空行或遇到标题、表格行就结束", same(listItems("- a\n接着写\n\n另一段\n- b\n| 表 |\n- c\n## 标题\n"), ["- a\n接着写", "- b", "- c"]));
 
 // 整份统计
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "doc-load-test-"));

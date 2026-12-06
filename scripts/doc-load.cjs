@@ -259,25 +259,37 @@ function measure(root, files, tracked) {
   };
 }
 
-/** 顶格的 `- ` 起一条，后面缩进的行算它的续行；空行跳过，顶格的其他内容结束这一条。 */
+/**
+ * 顶格的 `- `、`* `、`+ ` 起一条。算它续行的：后面缩进的行（含缩进的子项，隔着空行也算），紧跟着、没隔空行的顶格文字。
+ * 隔了空行的顶格文字、标题与表格行结束这一条。
+ */
 function listItems(text) {
   const out = [];
   let cur = null;
+  let afterBlank = false;
   for (const line of text.split(/\r?\n/)) {
-    if (/^- /.test(line)) {
+    if (!line.trim()) {
+      afterBlank = true;
+      continue;
+    }
+    if (/^[-*+] /.test(line)) {
       if (cur !== null) out.push(cur);
       cur = line;
-    } else if (cur !== null && /^\s+\S/.test(line)) cur += "\n" + line;
-    else if (cur !== null && line.trim()) {
+    } else if (cur !== null && (/^\s/.test(line) || (!afterBlank && !/^[#|]/.test(line)))) cur += "\n" + line;
+    else if (cur !== null) {
       out.push(cur);
       cur = null;
     }
+    afterBlank = false;
   }
   if (cur !== null) out.push(cur);
   return out;
 }
 
-/** OVERVIEW 与前置提示文件的大小。没有 OVERVIEW 返回 null。HTML 注释（模板里的格式说明与例子）不算。 */
+/**
+ * OVERVIEW 与前置提示文件的大小。没有 OVERVIEW 返回 null。
+ * 各节与各条不算 HTML 注释（模板里的格式说明与例子）；总数是整份文件，与 `wc -m` 一致。
+ */
 function overviewStats(root) {
   let text;
   try {
@@ -294,7 +306,7 @@ function overviewStats(root) {
   const features = listItems(body("已有功能"))
     .map((item) => ({ name: (/\*\*(.+?)\*\*/.exec(item) || [null, item.slice(2, 14)])[1], size: chars(item) }))
     .sort((a, b) => b.size - a.size);
-  const pending = listItems(body("待决")).filter((item) => /^- \[[ xX]\]/.test(item));
+  const pending = listItems(body("待决")).filter((item) => /^[-*+] \[[ xX]\]/.test(item));
   let milestones = [];
   try {
     milestones = fs
@@ -310,7 +322,7 @@ function overviewStats(root) {
     sections: sections.map(({ name, size }) => ({ name, size })),
     features,
     pending: pending.length,
-    pendingAcceptance: pending.filter((item) => /^- \[[ xX]\]\s*待验收/.test(item)).length,
+    pendingAcceptance: pending.filter((item) => /^[-*+] \[[ xX]\]\s*待验收/.test(item)).length,
     milestones,
   };
 }
@@ -379,4 +391,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { chars, globToRegExp, parsePaths, importsOf, isCode, measure, format, overviewStats, formatOverview };
+module.exports = { chars, globToRegExp, parsePaths, importsOf, isCode, measure, format, overviewStats, formatOverview, listItems };
