@@ -161,7 +161,7 @@ plan 的假设与需要用户回答的问题。review 后逐条回写进上面�
 3. Plan 节末尾有「定稿时改」小节的：照做，做完删掉这一节
 4. 拍板了路线图变更：先改路线图
 5. 路线图中 Step {N} 条目的状态改为「plan 已定稿」
-6. 更新 `paths`：「范围内」的新目录、新文件，以及首次受某条局部规则约束的已有功能的相关文件（功能目录写目录），加进所受约束的局部规则的 `paths`，所属功能不在 ARCHITECTURE 索引「约束的功能」里的加上
+6. 更新 `paths`：「范围内」的新目录、新文件，以及首次受某条局部规则约束的已有功能的相关文件（功能目录写成 `<目录>/**`），加进所受约束的局部规则的 `paths`，所属功能不在 ARCHITECTURE 索引「约束的功能」里的加上
 7. commit：`Step {N} Plan: <标题>`（execute 中途大偏离回来修订时同样）；第 2 条补进了东西的，正文写补进了什么
 8. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
 9. 当前工作树是另开的代码副本（`git rev-parse --path-format=absolute --git-dir` 与 `git rev-parse --path-format=absolute --git-common-dir` 不同）：`git switch --detach` 让出分支，execute 在原来的项目文件夹里切过去

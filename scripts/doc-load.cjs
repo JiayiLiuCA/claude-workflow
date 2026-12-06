@@ -8,7 +8,8 @@
  * 按 Claude Code 的加载规则算，不读会话记录（记录格式没有文档保证，子会话的记录也不在同一处）：
  * - 开头固定读进：根 CLAUDE.md、.claude/CLAUDE.md、它们用 @路径 导入的文件、.claude/rules/ 下没有 paths 的 rule。
  * - 读写一个文件时再读进：它各级上层目录里的 CLAUDE.md（根目录那份已算在开头）、paths 的 glob 匹配它的 rule。
- * - 代码文件 = 已跟踪文件去掉 docs/planning/、.claude/ 与各级 CLAUDE.md，与 scripts/ci-code-hash.sh 去掉的路径是同一份。
+ * - 代码文件 = 已跟踪文件去掉 docs/planning/、.claude/ 与各级 CLAUDE.md，与 scripts/ci-code-hash.sh 去掉的路径、
+ *   ci.yml 的 paths-ignore 是同一份清单，改一处要改另两处（isCode）。
  * 只按改过的文件算：会话还会读没改的文件，实际读进的不少于这里报的。拿一份真实会话记录核对过，按它碰过的文件算出的
  * 每一份都在记录里；记录里多出的是经 Bash 读到的文件带进的。
  * 字符数与 `wc -m` 一致（按 Unicode 字符，含 frontmatter）。
@@ -41,10 +42,18 @@ function splitTop(s) {
   return parts;
 }
 
-/** rule 的 paths 用的 glob：`**` 跨目录，`*`、`?` 不跨 `/`，支持 `{a,b}` 与 `[...]`；以 `/` 结尾的当作目录下全部文件。 */
+const normGlob = (glob) => glob.trim().replace(/^\.\//, "").replace(/^\//, "");
+/** 不带通配符的写法：可能是单个文件，也可能是没写 `/**` 的目录。 */
+const isBare = (glob) => !/[*?[{]/.test(glob);
+
+/**
+ * rule 的 paths 用的 glob：`**` 跨目录，`*`、`?` 不跨 `/`，支持 `{a,b}` 与 `[...]`。
+ * 不带通配符的写法匹配它自己与它下面的全部文件：Claude Code 是否把裸目录当成目录下全部文件没有文档保证，
+ * 这里往多了算（不把这种 rule 报成匹配不到），另在报告里单列，让人改成 `目录/**`。
+ */
 function globToRegExp(glob) {
-  let g = glob.trim().replace(/^\.\//, "").replace(/^\//, "");
-  if (g.endsWith("/")) g += "**";
+  let g = normGlob(glob);
+  if (isBare(g)) return new RegExp("^" + g.replace(/\/+$/, "").replace(/[.+^$()|\\}\]]/g, "\\$&") + "(?:/.*)?$");
   const conv = (s) => {
     let out = "";
     for (let i = 0; i < s.length; i++) {
@@ -87,18 +96,36 @@ function globToRegExp(glob) {
   return new RegExp("^" + conv(g) + "$");
 }
 
-/** 取 frontmatter 的 paths：块列表、行内数组、逗号分隔的一行都认。没有 frontmatter 或没有 paths 返回 null。 */
+/**
+ * 取 frontmatter 的 paths：块列表、行内数组（可跨行）、逗号分隔的一行都认；空行、注释行与条目后面的 ` # 注释` 跳过。
+ * 没有 frontmatter 或没有 paths 返回 null。认不出来的写法会被当成没有 paths、算进开头固定读进的，所以这里宁可多认几种。
+ */
 function parsePaths(text) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!m) return null;
   const lines = m[1].split(/\r?\n/);
   const i = lines.findIndex((l) => /^paths\s*:/.test(l));
   if (i === -1) return null;
-  const rest = lines[i].replace(/^paths\s*:/, "").trim();
+  const noComment = (l) => l.replace(/(^|\s)#.*$/, "");
+  const item = (s) => {
+    const t = s.trim();
+    const quoted = /^(["'])(.*?)\1/.exec(t);
+    return (quoted ? quoted[2] : noComment(t)).trim();
+  };
+  let rest = noComment(lines[i].replace(/^paths\s*:/, "")).trim();
   let items = [];
-  if (rest) items = splitTop(rest.replace(/^\[/, "").replace(/\]$/, ""));
-  else for (let j = i + 1; j < lines.length && /^\s*-\s+/.test(lines[j]); j++) items.push(lines[j].replace(/^\s*-\s+/, ""));
-  items = items.map((s) => s.trim().replace(/^["']|["']$/g, "").trim()).filter(Boolean);
+  if (rest.startsWith("[")) {
+    for (let j = i + 1; !rest.includes("]") && j < lines.length; j++) rest += noComment(lines[j]);
+    const end = rest.lastIndexOf("]");
+    items = splitTop(rest.slice(1, end === -1 ? undefined : end));
+  } else if (rest) items = splitTop(rest);
+  else
+    for (let j = i + 1; j < lines.length; j++) {
+      if (!noComment(lines[j]).trim()) continue;
+      if (!/^\s*-\s+/.test(lines[j])) break;
+      items.push(lines[j].replace(/^\s*-\s+/, ""));
+    }
+  items = items.map(item).filter(Boolean);
   return items.length ? items : null;
 }
 
@@ -214,6 +241,11 @@ function measure(root, files, tracked) {
     median: perFile.length ? perFile[Math.floor(perFile.length / 2)].total : 0,
     heaviest: perFile.length ? perFile[perFile.length - 1] : null,
     dead: model.rules.filter((r) => !tracked.some((f) => r.res.some((re) => re.test(f)))).map((r) => r.file),
+    bareDirs: model.rules.flatMap((r) =>
+      r.globs
+        .filter((g) => isBare(normGlob(g)) && tracked.some((f) => f.startsWith(normGlob(g).replace(/\/+$/, "") + "/")))
+        .map((g) => `${r.file}（${g}）`),
+    ),
     unscoped: fixed.map((d) => d.file).filter((f) => f.startsWith(".claude/rules/")),
   };
 }
@@ -232,6 +264,7 @@ function format(result, scope) {
     }
   }
   lines.push(`paths 匹配不到任何已跟踪文件的 rule：${result.dead.join("、") || "无"}`);
+  lines.push(`paths 写成目录、没带 /** 的（这里按目录下全部文件算，改成「目录/**」）：${result.bareDirs.join("、") || "无"}`);
   lines.push(`没有 paths、每个会话都读进的 rule：${result.unscoped.join("、") || "无"}`);
   return lines.join("\n");
 }

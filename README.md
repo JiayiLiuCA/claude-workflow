@@ -57,13 +57,13 @@ Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术�
 
 只支持按功能分目录的项目；代码按层分目录的（见「域怎么划分」）用 `legacy-by-layer` 分支的旧版，那一版不再更新。
 
-把 `.claude/`、`docs/planning/`、`scripts/` 下的 `ci-wait.sh`、`ci-code-hash.sh`、`doc-load.cjs`、`doc-load.test.cjs` 与 `CLAUDE.md` 复制进项目（还没有 CI 的再带上 `.github/ci.yml.example`），跑 `/bootstrap`（会读取现状后实例化文档）。技术栈以现有代码为准，不用跑 `/tech-stack`；`/product` 与 `/design-draft` 按需先跑。已有 `CLAUDE.md` 或 `.claude/settings.json` 时**合并而非覆盖**：把本脚手架的 PreToolUse / PostToolUse / SessionStart 条目并入既有 hooks 数组。已有 CI 的，照 `.github/ci.yml.example` 开头改触发条件（推 main、`feat/step-**`、`fix/**` 时跑，四行 `paths-ignore`），workflow 文件名用 `ci.yml`。`.gitignore` 加上 `.claude/workflow-phase*` 与 `.claude/verify/`。如果设置了 `claudeMdExcludes`，不要排除功能目录下的 CLAUDE.md，否则域笔记不会自动加载。
+把 `CLAUDE.md`、`.claude/`、`docs/planning/` 与 `scripts/` 下的四个脚本（`ci-wait.sh`、`ci-code-hash.sh`、`doc-load.cjs`、`doc-load.test.cjs`）复制进项目（还没有 CI 的再带上 `.github/ci.yml.example`），跑 `/bootstrap`（会读取现状后实例化文档）。技术栈以现有代码为准，不用跑 `/tech-stack`；`/product` 与 `/design-draft` 按需先跑。已有 `CLAUDE.md` 或 `.claude/settings.json` 时**合并而非覆盖**：把本脚手架的 PreToolUse / PostToolUse / SessionStart 条目并入既有 hooks 数组。已有 CI 的，照 `.github/ci.yml.example` 开头改触发条件（推 main、`feat/step-**`、`fix/**` 时跑，四行 `paths-ignore`），workflow 文件名用 `ci.yml`。`.gitignore` 加上 `.claude/workflow-phase*` 与 `.claude/verify/`。如果设置了 `claudeMdExcludes`，不要排除功能目录下的 CLAUDE.md，否则域笔记不会自动加载。
 
 ### 从旧版升级
 
 按层分目录、域笔记用 `.claude/rules/<feature>.md` 的项目不要升到本版：新版的 skill 与 `planning-docs.md` 不再有这种写法，覆盖后 plan 与 close 不再维护这些文件的 `paths`。这类项目停在 `legacy-by-layer` 分支的版本，之后自行维护。
 
-用新版覆盖 `.claude/hooks/`、`.claude/skills/`、`.claude/rules/planning-docs.md` 与 `CLAUDE.md` 的工作流章节，包括末尾导入 ARCHITECTURE 的一节，并加上新版才有的 `.claude/rules/review-precedents.md`、`scripts/ci-wait.sh`、`scripts/ci-code-hash.sh`、`scripts/doc-load.cjs`、`scripts/doc-load.test.cjs`（保留项目自己的 rules 与 `settings.local.json`；旧版的「关于本项目」按第 12 条处理；`planning-docs.md` 里项目自己记的报警线例外不再保留，按第 20 条处理）。升级放在两个 step 之间做，进行中的 step 先按旧版做完并合并。然后开一个新会话，让 Claude 按下面的清单搬家，单独一个 PR：
+用新版覆盖 `.claude/hooks/`、`.claude/skills/`、`.claude/rules/planning-docs.md` 与 `CLAUDE.md` 的工作流章节，包括末尾导入 ARCHITECTURE 的一节，并加上新版才有的 `.claude/rules/review-precedents.md`、`scripts/ci-wait.sh`、`scripts/ci-code-hash.sh`、`scripts/doc-load.cjs`、`scripts/doc-load.test.cjs`（保留项目自己的 rules 与 `settings.local.json`；旧版的「关于本项目」按第 12 条处理；`planning-docs.md` 里项目自己记的报警线例外不再保留，按第 21 条处理）。升级放在两个 step 之间做，进行中的 step 先按旧版做完并合并。然后开一个新会话，让 Claude 按下面的清单搬家，单独一个 PR：
 
 1. `STEPS/STEP_NN_{discuss,plan,close}.md` 按 step 合并成 `STEPS/NN-<slug>.md`，依次放决议、Plan、实录三节，内容原样搬，不改写
 2. `PROGRESS.md` 的 step 索引变成 OVERVIEW「已完成」表；hotfix log 删除，git log 里有
@@ -84,11 +84,11 @@ Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术�
 17. CI 改到合并前跑：`.github/workflows/ci.yml` 的触发改成推 main、`feat/step-**`、`fix/**`，加上 `docs/planning/**`、`.claude/**`、`CLAUDE.md`、`**/CLAUDE.md` 四行 `paths-ignore`，去掉 `pull_request` 触发（否则建 PR 后同一份代码再跑一遍）；workflow 文件名不是 `ci.yml` 的改名，或改 `scripts/ci-wait.sh` 里的名字
 18. 各层代码规范的「注释与测试」一节照 bootstrap skill 第四步的新版补齐，新增四条：一条行为只在最低一层测全、测试数据要让错的实现失败、只断言「没有」的要有正向断言、过期的测试按 bug 处理。测试检查只按这一节判
 19. OVERVIEW「路线图」开头讲 step 大小的那一句换成新版模板的（按功能拆、装到接近约 6000 行）
-20. 报警线统一：ARCHITECTURE 1 万字符，域笔记、局部规则文件、各层代码规范与它拆出的文件每份 8000 字符；close 不再调高，也不给单个文件记例外。`planning-docs.md` 用新版覆盖后，原来调高过的线与记下的例外都不带过来，超线的文件按第 21 条与新版「压缩」一节处理：先压，压不动的拆开；拆开后仍超的不删仍在生效的约束，在 PR 里写明哪一份仍超多少
-21. 各层代码规范按文件类别拆开：每份 `<layer>.md` 只留改这一层任何文件都要用的（技术选型、类型、错误处理、命名、测试约定、「注释与测试」）；只在改某一类文件时才用的节（e2e 用例的写法、迁移的写法、测试辅助件的用法等）挪进 `<layer>-<主题>.md`，`paths` 只写这类文件，`<layer>.md` 末尾留一句指路，判据见 bootstrap skill 第四步。同时核对每份 `<layer>.md` 的 `paths` 只覆盖这一层的文件：前后端文件在同一个功能目录里的，按文件类别写，不写整个功能目录。逐份做，每份一个提交
-22. 量读入量：在项目根跑 `node scripts/doc-load.test.cjs` 确认通过，再跑 `node scripts/doc-load.cjs --all`，它列出读写代码时自动带进的每一份文档与字符数、带进最多的一个文件、`paths` 匹配不到任何文件的 rule。做第 20、21 条之前跑一次、之后跑一次，两次的数写进 commit 正文。之后仍有文件带进超过 4 万字符的，按新版 `planning-docs.md`「压缩」收窄 `paths` 过宽的那一份；匹配不到文件的 rule 改 `paths` 或删
+20. 量读入量（先量一次）：在项目根跑 `node scripts/doc-load.test.cjs` 确认通过，再跑 `node scripts/doc-load.cjs --all`，它列出读写代码时自动带进的每一份文档与字符数、带进最多的一个文件、`paths` 匹配不到任何文件或写成裸目录的 rule。把这次的数记下来，第 22 条做完后再量一次
+21. 报警线统一：ARCHITECTURE 1 万字符，域笔记、局部规则文件、各层代码规范与它拆出的文件每份 8000 字符，读写单个文件带进的文档 4 万字符；close 不再调高，也不给单个文件记例外。`planning-docs.md` 用新版覆盖后，原来调高过的线与记下的例外都不带过来。超线的文件按新版「压缩」一节处理：先压，压不动的拆开（代码规范按第 22 条拆）；拆开后仍超的不删仍在生效的约束，在 PR 里写明哪一份仍超多少
+22. 各层代码规范按文件类别拆开：每份 `<layer>.md` 只留改这一层任何文件都要用的（技术选型、类型、错误处理、日志、命名、测试约定、「注释与测试」、「设计稿」）；只在改某一类文件时才用的节（e2e 用例的写法、迁移的写法、测试辅助件的用法、抄下来的 design tokens 与组件清单等）挪进 `<layer>-<主题>.md`，`paths` 只写这类文件，`<layer>.md` 末尾留一句指路，判据见 bootstrap skill 第四步。同时核对每份 `<layer>.md` 的 `paths`：写全这一层的文件（含测试与 e2e 用例），又不盖到别的层，前后端文件在同一个功能目录里的按文件类别写、不写整个功能目录；`paths` 里的裸目录改成 `<目录>/**`。逐份做，每份一个提交，做完派一个不带本会话上下文的 subagent 对照改前版本核对：每一条都还在，挪走的在去处找得到，`paths` 盖得住它管的文件。全部做完再跑一次 `node scripts/doc-load.cjs --all`：前后两次的数写进 commit 正文；仍有文件带进超过 4 万字符的，按新版「压缩」收窄 `paths` 过宽的那一份；匹配不到文件的 rule 改 `paths` 或删
 
-第 3 到 5 条是改写，让 Claude 在 commit 正文列出删除与合并清单，审这份清单即可。第 12、13、20、21 条由独立的 subagent 核对，不需要你审。
+第 3 到 5 条是改写，让 Claude 在 commit 正文列出删除与合并清单，审这份清单即可。第 12、13、21、22 条由独立的 subagent 核对，不需要你审。
 
 #### ARCHITECTURE 精简
 
@@ -306,7 +306,7 @@ backend/app/ocr/        一个功能目录就是一个域
 
 close 每个 step 跑一次 `node scripts/doc-load.cjs`：它按 Claude Code 的加载规则算出会话开头固定读进多少、这个 step 改过的文件带进了哪几份文档各多少字符、带进最多的是哪个文件，三个数写进 PR 的「收尾时定的」。它只按改过的文件算，会话还会读没改的文件，实际读进的不少于报出的数。
 
-量出 ARCHITECTURE 超过 1 万字符、或碰过的域笔记、局部规则文件与各层代码规范（每份 8000 字符）超线时 close 自己压缩，不问你。读写单个文件带进的文档超过 4 万字符时，每份都没超线也要处理：收窄其中匹配范围比内容适用范围宽的那一份。压缩只允许合并重复、删除被取代的条目、把历史叙述改写成当前状态、把只约束部分功能的规则挪到用到时才加载的文件；仍在生效的约束不删，拿不准就保留。ARCHITECTURE 有固定顺序：先按写法改回，再把局部规则挪出去，再合并同主题的规则，最后删新代码违反也会被自动检查拦下的（只测现有功能的测试不算）。压缩时遇到能改成自动检查的条目（固定写法、禁用的 API、文件放错位置），close 把「加这项检查」记进下一个 step 的前置提示，检查做好的那个 step 再删掉这条文字。其余文件压完还超就拆开：域笔记把子主题拆进只在读写那几个文件时加载的 rule 文件，代码规范把只在改某一类文件时才用的条目挪进 `<layer>-<主题>.md`。都做完还超：线不调，close 不能调高报警线，也不为了过线删仍在生效的约束，PR 里写明哪一份仍超多少。压缩完由一个不带上下文的 subagent 对照改前版本逐条核对，commit 正文列出删除、合并与挪走的清单，PR 的「收尾时定的」写一句核对结论；删掉的内容 git 里都在。
+量出 ARCHITECTURE 超过 1 万字符、或碰过的域笔记、局部规则文件与各层代码规范（每份 8000 字符）超线时 close 自己压缩，不问你。读写单个文件带进的文档超过 4 万字符时，每份都没超线也要处理：收窄其中匹配范围比内容适用范围宽的那一份。压缩只允许合并重复、删除被取代的条目、把历史叙述改写成当前状态、把只约束部分功能的规则挪到用到时才加载的文件；仍在生效的约束不删，拿不准就保留。ARCHITECTURE 有固定顺序：先按写法改回，再把局部规则挪出去，再合并同主题的规则，最后删新代码违反也会被自动检查拦下的（只测现有功能的测试不算）。压缩时遇到能改成自动检查的条目（固定写法、禁用的 API、文件放错位置），close 把「加这项检查」记进下一个 step 的前置提示，检查做好的那个 step 再删掉这条文字。ARCHITECTURE 以外的文件压完还超就拆开：域笔记把子主题拆进只在读写那几个文件时加载的 rule 文件，代码规范把只在改某一类文件时才用的条目挪进 `<layer>-<主题>.md`。都做完还超：线不调，close 不能调高报警线，也不为了过线删仍在生效的约束，PR 里写明哪一份仍超多少。压缩完由一个不带上下文的 subagent 对照改前版本逐条核对，commit 正文列出删除、合并与挪走的清单，PR 的「收尾时定的」写一句核对结论；删掉的内容 git 里都在。
 
 ## Session 策略
 
@@ -332,7 +332,7 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 │   │                                # 只在改某一类文件时才用的内容另成一份，如 frontend-e2e.md
 │   ├── hooks/
 │   │   ├── phase-guard.js           # PreToolUse：按阶段拦截越界写入（Write/Edit + Bash/PowerShell 启发式）
-│   │   ├── phase-guard.test.js      # 守卫自测（node 运行，56 用例）
+│   │   ├── phase-guard.test.js      # 守卫自测（node 运行，58 用例）
 │   │   ├── phase-audit.js           # PostToolUse：Bash/PowerShell 之后用 git status 兜底审计
 │   │   ├── phase-audit.test.js      # 审计自测（node 运行，19 用例，需要 git）
 │   │   ├── announce-phase.js        # SessionStart：续接时播报当前阶段、提示重调 skill；新会话只播报、不清标记
@@ -351,7 +351,7 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 │   ├── ci-wait.sh                   # 等 HEAD 这份代码在当前分支上那一轮 CI 的结果（execute / close / hotfix 调用）
 │   ├── ci-code-hash.sh              # 代码指纹：全部文件去掉不触发 CI 的路径后取 hash，ci-wait 按它找 run
 │   ├── doc-load.cjs                 # 量读写代码时自动读进多少文档（close 调用；--all 量整个项目）
-│   └── doc-load.test.cjs            # doc-load 自测（node 运行，40 用例，需要 git）
+│   └── doc-load.test.cjs            # doc-load 自测（node 运行，46 用例，需要 git）
 └── .github/ci.yml.example           # CI 模板：推 step 分支与 main 时跑测试、类型检查 / 构建、e2e（bootstrap 实例化为 workflows/ci.yml）
 ```
 

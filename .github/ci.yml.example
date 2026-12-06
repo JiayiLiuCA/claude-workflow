@@ -6,8 +6,8 @@
 # - 推 main 时跑：PR 合并与直接推 main 的 hotfix。合并进来的代码在分支上已经测过，这里会再跑一遍；
 #   想省掉，可以按代码指纹（scripts/ci-code-hash.sh）记下通过过的代码、认出来就跳过，记录要放在各轮 run 都读得到的地方
 #   （如自托管 runner 的本机目录）。
-# - 只改 paths-ignore 里的路径不触发：这些文件不参与构建与测试。清单与 scripts/ci-code-hash.sh 里去掉的路径是同一份，
-#   改一处要改另一处。
+# - 只改 paths-ignore 里的路径不触发：这些文件不参与构建与测试。清单与 scripts/ci-code-hash.sh 里去掉的路径、
+#   scripts/doc-load.cjs 的 isCode 是同一份，改一处要改另两处。
 name: CI
 
 on:
