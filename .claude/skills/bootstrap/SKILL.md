@@ -64,9 +64,11 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 
 # 第四步：代码规范 rules
 
-按技术栈分层写 `.claude/rules/<layer>.md`（如 `backend.md`、`frontend.md`），frontmatter **必须带 `paths`**（如 `backend/**`），否则每个会话都会加载。内容按技术栈惯例简洁地写：该层的技术选型（语言与版本、框架、主要库、数据库）与类型要求、错误处理模式、日志约定、命名约定（文件 / 类 / 函数 / DB 表 / API 路由）、测试约定（框架、目录、跑法；有 UI 的层写明 e2e 框架、怎么起 app、截图存 `.claude/verify/`）。
+按技术栈分层写 `.claude/rules/<layer>.md`（如 `backend.md`、`frontend.md`），frontmatter **必须带 `paths`**（如 `backend/**`），否则每个会话都会加载。`paths` 只写这一层的文件：前后端文件在同一个功能目录里时按文件类别写（如 `src/features/*/server/**`、`**/*.tsx`），不写整个功能目录，否则改一层的文件会把另一层的规范也读进来。`<layer>.md` 只写改这一层任何文件都要用的，按技术栈惯例简洁地写：该层的技术选型（语言与版本、框架、主要库、数据库）与类型要求、错误处理模式、日志约定、命名约定（文件 / 类 / 函数 / DB 表 / API 路由）、测试约定（框架、目录、跑法；有 UI 的层写明 e2e 框架、怎么起 app、截图存 `.claude/verify/`）。
 
-代码只有 Claude 读，写法按「让下一个 session 少走几轮、少犯错」来定。每份 rule 都必须有「注释与测试」一节，按下面的内容写，示例换成该层的语法：
+只在改某一类文件时才用的内容不写进 `<layer>.md`，另写一份 `.claude/rules/<layer>-<主题>.md`，`paths` 只写这类文件，`<layer>.md` 末尾留一句指路。判据：这类文件能用 glob 写出来，范围比整层窄（e2e 用例的写法挂 e2e 目录，迁移的写法挂迁移目录，测试辅助件的用法挂测试文件）；写不出更窄的 glob 的留在 `<layer>.md`。此时没有这类内容就不建，之后 close 往代码规范加条目时按同一判据放。每份 8000 字符的报警线见 `.claude/rules/planning-docs.md`「压缩」。
+
+代码只有 Claude 读，写法按「让下一个 session 少走几轮、少犯错」来定。每层的 `<layer>.md` 都必须有「注释与测试」一节（拆出的 `<layer>-<主题>.md` 不重复写），按下面的内容写，示例换成该层的语法：
 
 ~~~markdown
 ## 注释与测试
@@ -85,7 +87,7 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 - 改代码时同步改相关注释与测试，过期注释、名字说的情形已不成立的测试、被代码静默忽略的测试输入都按 bug 处理。
 ~~~
 
-这一节也是 execute 审查里测试检查（`test-check` skill）的判据：它只报引得出这一节某一句的问题，所以上面各条都要写进每一份 rule，不删减。
+这一节也是 execute 审查里测试检查（`test-check` skill）的判据：它只报引得出这一节某一句的问题，所以上面各条都要写进每层的 `<layer>.md`，不删减。
 
 有 design reference 时在前端 rule 写「设计稿」一节：
 
