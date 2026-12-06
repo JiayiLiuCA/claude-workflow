@@ -66,7 +66,7 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 
 按技术栈分层写 `.claude/rules/<layer>.md`（如 `backend.md`、`frontend.md`），frontmatter **必须带 `paths`**（如 `backend/**`），否则每个会话都会加载。`paths` 写全这一层的文件，含它的测试与 e2e 用例（「注释与测试」靠它读到），又只写这一层的：前后端文件在同一个功能目录里时按文件类别写（如 `src/features/*/server/**`、`**/*.tsx`），不写整个功能目录，否则改一层的文件会把另一层的规范也读进来。`<layer>.md` 只写改这一层任何文件都要用的，按技术栈惯例简洁地写：该层的技术选型（语言与版本、框架、主要库、数据库）与类型要求、错误处理模式、日志约定、命名约定（文件 / 类 / 函数 / DB 表 / API 路由）、测试约定（框架、目录、跑法；有 UI 的层写明 e2e 框架、怎么起 app、截图存 `.claude/verify/`）。
 
-只在改某一类文件时才用的内容不写进 `<layer>.md`，另写一份 `.claude/rules/<layer>-<主题>.md`，`paths` 只写这类文件，`<layer>.md` 末尾留一句指路。判据：这类文件能用 glob 写出来，范围比整层窄（e2e 用例的写法挂 e2e 目录，迁移的写法挂迁移目录，测试辅助件的用法挂测试文件）；写不出更窄的 glob 的留在 `<layer>.md`。此时没有这类内容就不建，之后 close 往代码规范加条目时按同一判据放。每份的报警线见 `.claude/rules/planning-docs.md`「压缩」。
+只在改某一类文件时才用的内容不写进 `<layer>.md`，另写一份 `.claude/rules/<layer>-<主题>.md`：判据与不拆的三节见 `.claude/rules/planning-docs.md`「信息去处」代码约定那一行，报警线见它的「压缩」。此时没有这类内容就不建，之后 close 往代码规范加条目时按同一判据放。
 
 代码只有 Claude 读，写法按「让下一个 session 少走几轮、少犯错」来定。每层的 `<layer>.md` 都必须有「注释与测试」一节（拆出的 `<layer>-<主题>.md` 不重复写），按下面的内容写，示例换成该层的语法：
 

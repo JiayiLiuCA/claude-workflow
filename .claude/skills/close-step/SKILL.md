@@ -1,6 +1,6 @@
 ---
 name: close-step
-description: Close 阶段：Step N 审查做完、CI 通过后，把 execute 的 commit 正文与 Plan「文档影响」写到将来会被读到的地方（系统地图、路线图、待决、架构规则、域笔记、已有功能），校验路线图，在 step 文件追加实录并建 PR。
+description: Close 阶段：Step N 审查做完、CI 通过后，把 execute 的 commit 正文与 Plan「文档影响」写到将来会被读到的地方（系统地图、路线图、前置提示、待决、架构规则、域笔记、已有功能），校验路线图，在 step 文件追加实录并建 PR。
 when_to_use: execute 主会话在 CI 通过后交给子会话（task 为 "close step N"）；用户输入 "close step N"（可附 Execute 之外手动变更的说明）或 /close-step N 时同样执行。
 argument-hint: "N [Execute 之外的手动变更说明]"
 arguments: [step]
@@ -31,7 +31,7 @@ arguments: [step]
 
 把 commit 正文（偏离 / 临场决策 / 遗留）、「文档影响」、用户的手动变更说明逐条按「信息去处」分配，列成清单，每条一行：
 
-- 遗留与给后续的提示（前置提示）：写进目标 step 所属 milestone 的前置提示文件 `docs/planning/MILESTONES/MM-<slug>.md`（MM 是补零到两位的 milestone 编号；没有就新建，写法见 planning-docs「OVERVIEW 与前置提示」）里目标 step 的小节；目标还没拆成 step 的，写进它所在 milestone 的「整个 milestone」一节；没有明确目标的进「待决」。还没验收的行为写成「待验收」进「待决」，用产品语言写明预期结果
+- 遗留与给后续的提示（前置提示）：写进目标 step 所属 milestone 的前置提示文件（`docs/planning/MILESTONES/` 下，没有就新建；文件名与写法见 planning-docs「OVERVIEW 与前置提示」）里目标 step 的小节；目标还没拆成 step 的，写进它所在 milestone 的「整个 milestone」一节；没有明确目标的进「待决」。还没验收的行为写成「待验收」进「待决」，用产品语言写明预期结果
 - 新增的功能目录、功能间依赖的变化：ARCHITECTURE「系统地图」，每个功能一行，写目录、技术职责、依赖。从 `git diff --stat` 看新目录，从 commit 正文看依赖变化
 - 仍约束后续工作的决定与知识：涉及多个功能的按 planning-docs「ARCHITECTURE」分全局规则与局部规则，局部规则的正文写进 `.claude/rules/<规则名>.md` 并在 ARCHITECTURE 加索引行；单个功能内的进该功能的域笔记。功能目录的 CLAUDE.md 由 execute 写，这里核对，缺了补
 - `paths` 核对：对照 `git diff --stat`，本 step 新增的文件、首次受某条局部规则约束的已有功能的相关文件，要被所受约束的局部规则覆盖；plan 预先加的按实际文件名改，缺的补；所属功能不在索引「约束的功能」里的加上
