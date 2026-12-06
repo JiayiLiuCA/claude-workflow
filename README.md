@@ -68,7 +68,7 @@ Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术�
 1. `STEPS/STEP_NN_{discuss,plan,close}.md` 按 step 合并成 `STEPS/NN-<slug>.md`，依次放决议、Plan、实录三节，内容原样搬，不改写
 2. `PROGRESS.md` 的 step 索引变成 OVERVIEW「已完成」表；hotfix log 删除，git log 里有
 3. 每个 `domains/<domain>.md`：删掉契约索引和表索引；决议与行为参考改写成当前状态，去掉删除线和被推翻的原文，放进对应功能目录的 `CLAUDE.md`；在 ARCHITECTURE「系统地图」为该功能加一行，写目录、技术职责、依赖；在 OVERVIEW「已有功能」为它写两三句产品语言，不写目录
-4. OVERVIEW：核心概念移到 ARCHITECTURE；路线图变更日志删除；决议台账里未决的进「待决」，已决的写进 ARCHITECTURE 架构规则或域笔记，被推翻的删除；实录里仍未处理的遗留写进目标 step 条目的「前置提示」
+4. OVERVIEW：核心概念移到 ARCHITECTURE；路线图变更日志删除；决议台账里未决的进「待决」，已决的写进 ARCHITECTURE 架构规则或域笔记，被推翻的删除；实录里仍未处理的遗留写进目标 step 的「前置提示」（位置见第 23 条）
 5. ARCHITECTURE 的 ADR 改为「架构规则」：删掉删除线条目，被推翻的只留新结论；目录结构只留顶层与分层惯例；其余写法按第 12 条
 6. 项目已有的各层代码规范 `.claude/rules/<layer>.md` 补上或同步「注释与测试」一节，内容照 bootstrap skill 第四步
 7. 删除 `PROGRESS.md`、`domains/`、`STEPS/README.md`
@@ -87,8 +87,9 @@ Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术�
 20. 量读入量（先量一次）：在项目根跑 `node scripts/doc-load.test.cjs` 确认通过，再跑 `node scripts/doc-load.cjs --all`，它列出读写代码时自动带进的每一份文档与字符数、带进最多的一个文件、`paths` 匹配不到任何文件或写成裸目录的 rule。把这次的数记下来，第 22 条做完后再量一次
 21. 报警线统一：ARCHITECTURE 1 万字符，域笔记、局部规则文件、各层代码规范与它拆出的文件每份 8000 字符，读写单个文件带进的文档 4 万字符；close 不再调高，也不给单个文件记例外。`planning-docs.md` 用新版覆盖后，原来调高过的线与记下的例外都不带过来。超线的文件按新版「压缩」一节处理：先压，压不动的拆开（代码规范按第 22 条拆）；拆开后仍超的不删仍在生效的约束，在 PR 里写明哪一份仍超多少
 22. 各层代码规范按文件类别拆开：每份 `<layer>.md` 只留改这一层任何文件都要用的（技术选型、类型、错误处理、日志、命名、测试约定、「注释与测试」、「设计稿」）；只在改某一类文件时才用的节（e2e 用例的写法、迁移的写法、测试辅助件的用法、抄下来的 design tokens 与组件清单等）挪进 `<layer>-<主题>.md`，`paths` 只写这类文件，`<layer>.md` 末尾留一句指路，判据见 bootstrap skill 第四步。同时核对每份 `<layer>.md` 的 `paths`：写全这一层的文件（含测试与 e2e 用例），又不盖到别的层，前后端文件在同一个功能目录里的按文件类别写、不写整个功能目录；`paths` 里的裸目录改成 `<目录>/**`。逐份做，每份一个提交，做完派一个不带本会话上下文的 subagent 对照改前版本核对：每一条都还在，挪走的在去处找得到，`paths` 盖得住它管的文件。全部做完再跑一次 `node scripts/doc-load.cjs --all`：前后两次的数写进 commit 正文；仍有文件带进超过 4 万字符的，按新版「压缩」收窄 `paths` 过宽的那一份；匹配不到文件的 rule 改 `paths` 或删
+23. OVERVIEW 瘦身，三件事各一个提交，写法见新版 `planning-docs.md`「OVERVIEW 与前置提示」。一、路线图里每个 milestone 与 step 条目的「前置提示」行搬进 `docs/planning/MILESTONES/NN-<slug>.md`，每个没完成的 milestone 一份，分「整个 milestone」与各 step 的小节；搬的时候按「压缩」里前置提示文件那一条清理：已落实的删，已成现状的决定写进域笔记、ARCHITECTURE 或「已有功能」后删，哪天改过第几条这类经过不留；做完派一个不带本会话上下文的 subagent 对照改前的 OVERVIEW 核对，每条提示要么在新文件里、要么在它被写进的去处、要么确属已落实。二、「已有功能」每条压回两三句、300 字符以内，只留用户现在能做什么与明显的限制；删掉的细节 git 里都在。三、「待决」超过 30 条的，把全部条目分成「看起来已落实」「仍未定」「待验收」三类列给你，由你定每条去留，Claude 不自己删。做完跑 `node scripts/doc-load.cjs --all`，它会报 OVERVIEW 各节、「已有功能」每条与「待决」的数
 
-第 3 到 5 条是改写，让 Claude 在 commit 正文列出删除与合并清单，审这份清单即可。第 12、13、21、22 条由独立的 subagent 核对，不需要你审。
+第 3 到 5 条是改写，让 Claude 在 commit 正文列出删除与合并清单，审这份清单即可。第 12、13、21、22 条与第 23 条的第一件事由独立的 subagent 核对，不需要你审；第 23 条的第三件事要你定。
 
 #### ARCHITECTURE 精简
 
@@ -220,19 +221,20 @@ plan 给每条验收标准标明验证层级，execute 按层级逐条自检：
 
 ## 文档体系
 
-### 五种文档
+### 六种文档
 
 | 文件 | 内容 | 谁读 |
 |---|---|---|
 | `docs/planning/OVERVIEW.md` | 已有功能、路线图、待决、已完成 | 用户；plan 读本 step 的条目 |
 | `docs/planning/ARCHITECTURE.md` | 概念、约束、目录惯例、系统地图、架构规则 | 每个 session 启动时自动加载 |
 | `docs/planning/STEPS/NN-slug.md` | 每 step 一个文件：决议、Plan、实录 | 当前 step 使用，close 后是存档 |
+| `docs/planning/MILESTONES/NN-slug.md` | 前置提示：之前的 step 留给这个 milestone 后面的事，每个 milestone 一份 | plan 读本 step 的小节，roadmap；milestone 完成后删除 |
 | 功能目录下的 `CLAUDE.md` | 域笔记：该功能放不进代码的知识 | 读到该功能的代码时自动加载 |
 | `.claude/rules/*.md` | 按层的代码规范；只约束几个功能的架构规则 | 读到对应文件时自动加载 |
 
-启动前另有两份输入，不在这五种之内：`docs/brief/`（产品说明与技术方案，bootstrap 用一次后不再更新）与 `docs/design-reference/`（设计稿，做界面的 plan / execute 按页面对照表读，execute 新增公用组件时更新组件库）。
+启动前另有两份输入，不在这六种之内：`docs/brief/`（产品说明与技术方案，bootstrap 用一次后不再更新）与 `docs/design-reference/`（设计稿，做界面的 plan / execute 按页面对照表读，execute 新增公用组件时更新组件库）。
 
-`OVERVIEW.md` 是用户唯一的入口。四节中「已有功能」「待决」体量恒定。「路线图」分 milestone 与 step 两层：milestone 全程保留，完成的只留目标与完成记录；step 走到时再拆，完成后移到「已完成」表。中途因需求变化要插进来的 step 用字母后缀编号（Step 10 与 11 之间依次为 10a、10b），后面的 step 不用改号。「已完成」表每个 step 长一行，那一行就是用户的时间线。
+`OVERVIEW.md` 是用户唯一的入口，要一遍读得完：「已有功能」每个功能两三句、每条 300 字符以内；「待决」超过 30 条时 close 列出最前面的 5 条请你定去留，不自己删；之前的 step 留给后面的提示（前置提示）不放在这里，放在每个 milestone 一份的 `docs/planning/MILESTONES/NN-slug.md` 里，写给 plan 与 roadmap，你想看时再打开。「路线图」分 milestone 与 step 两层：milestone 全程保留，完成的只留目标与完成记录；step 走到时再拆，完成后移到「已完成」表。中途因需求变化要插进来的 step 用字母后缀编号（Step 10 与 11 之间依次为 10a、10b），后面的 step 不用改号。「已完成」表每个 step 长一行，那一行就是用户的时间线。
 
 Claude 的读取路径分三层，每层都小、都是当前状态、都指向下一层：
 
@@ -267,7 +269,7 @@ backend/app/ocr/        一个功能目录就是一个域
 完整的表在 `.claude/rules/planning-docs.md`，要点：
 
 - 用户可见的功能现状写 OVERVIEW「已有功能」，未决问题与还没验收的行为写「待决」
-- 给某个后续 step 的提示写进 OVERVIEW 路线图里那个 step 的「前置提示」，尚未拆出的写进所属 milestone
+- 给某个后续 step 的提示（前置提示）写进所属 milestone 的前置提示文件里那个 step 的小节，尚未拆出的写进「整个 milestone」一节
 - 已有功能的目录、职责、依赖写 ARCHITECTURE「系统地图」；涉及多个功能的规则，全局的写「架构规则」，只约束几个功能的写进 rule 文件并在 ARCHITECTURE 留索引
 - 单个功能内放不进代码的知识写该功能的域笔记：跨文件的行为、实测数据、否决过的方案、外部依赖改造点、已知缺陷
 - 过程（偏离、临场决策、遗留、验收、推翻了什么、路线图为什么改）只写 step 实录与 commit 正文：close 读 execute 的 commit 正文，之后是存档
@@ -294,10 +296,10 @@ backend/app/ocr/        一个功能目录就是一个域
 | 阶段 | 读 |
 |---|---|
 | 任何会话 | 根 `CLAUDE.md` 与它导入的 ARCHITECTURE（启动时自动）；读到的代码所属功能的域笔记与 rules（自动） |
-| plan | OVERVIEW 中本 step 条目、所属 milestone 的前置提示与相关待决、相关代码、新代码受约束的局部规则正文 |
+| plan | OVERVIEW 中本 step 条目与相关待决、所属 milestone 前置提示文件里「整个 milestone」与本 step 两节、相关代码、新代码受约束的局部规则正文 |
 | execute | 主会话：本 step 文件与 git 记录。各段：本 step 文件、前面各段的 commit 正文、相关代码、Plan 点名的局部规则正文。审查：本 step 文件、整个 step 的 commit 正文与改动 |
 | close | Plan 节的「目标」「文档影响」「执行分段」、commit 正文、`git diff --stat`，之后只为写入定点读 |
-| roadmap | OVERVIEW、受影响 step 的 Plan 目标 |
+| roadmap | OVERVIEW、受影响 milestone 的前置提示文件、受影响 step 的 Plan 目标 |
 | hotfix | 不额外预读 |
 
 没有阶段读历史 step 文件，这是读取成本不随 step 数增长的关键：close 负责把后续需要的东西推到消费点。
@@ -306,7 +308,9 @@ backend/app/ocr/        一个功能目录就是一个域
 
 close 每个 step 跑一次 `node scripts/doc-load.cjs`：它按 Claude Code 的加载规则算出会话开头固定读进多少、这个 step 改过的文件带进了哪几份文档各多少字符、带进最多的是哪个文件，三个数写进 PR 的「收尾时定的」。它只按改过的文件算，会话还会读没改的文件，实际读进的不少于报出的数。
 
-量出 ARCHITECTURE 超过 1 万字符、或碰过的域笔记、局部规则文件与各层代码规范（每份 8000 字符）超线时 close 自己压缩，不问你。读写单个文件带进的文档超过 4 万字符时，每份都没超线也要处理：收窄其中匹配范围比内容适用范围宽的那一份。压缩只允许合并重复、删除被取代的条目、把历史叙述改写成当前状态、把只约束部分功能的规则挪到用到时才加载的文件；仍在生效的约束不删，拿不准就保留。ARCHITECTURE 有固定顺序：先按写法改回，再把局部规则挪出去，再合并同主题的规则，最后删新代码违反也会被自动检查拦下的（只测现有功能的测试不算）。压缩时遇到能改成自动检查的条目（固定写法、禁用的 API、文件放错位置），close 把「加这项检查」记进下一个 step 的前置提示，检查做好的那个 step 再删掉这条文字。ARCHITECTURE 以外的文件压完还超就拆开：域笔记把子主题拆进只在读写那几个文件时加载的 rule 文件，代码规范把只在改某一类文件时才用的条目挪进 `<layer>-<主题>.md`。都做完还超：线不调，close 不能调高报警线，也不为了过线删仍在生效的约束，PR 里写明哪一份仍超多少。压缩完由一个不带上下文的 subagent 对照改前版本逐条核对，commit 正文列出删除、合并与挪走的清单，PR 的「收尾时定的」写一句核对结论；删掉的内容 git 里都在。
+同一个脚本还报 OVERVIEW 各节的大小、「已有功能」每条的字符数、「待决」的条数与各份前置提示文件的大小：这次要改的「已有功能」条目超了 300 字符的，close 压回两三句。
+
+量出 ARCHITECTURE 超过 1 万字符、或碰过的域笔记、局部规则文件、各层代码规范与前置提示文件（每份 8000 字符）超线时 close 自己压缩，不问你。读写单个文件带进的文档超过 4 万字符时，每份都没超线也要处理：收窄其中匹配范围比内容适用范围宽的那一份。压缩只允许合并重复、删除被取代的条目、把历史叙述改写成当前状态、把只约束部分功能的规则挪到用到时才加载的文件；仍在生效的约束不删，拿不准就保留。ARCHITECTURE 有固定顺序：先按写法改回，再把局部规则挪出去，再合并同主题的规则，最后删新代码违反也会被自动检查拦下的（只测现有功能的测试不算）。压缩时遇到能改成自动检查的条目（固定写法、禁用的 API、文件放错位置），close 把「加这项检查」记进下一个 step 的前置提示，检查做好的那个 step 再删掉这条文字。ARCHITECTURE 以外的文件压完还超就拆开：域笔记把子主题拆进只在读写那几个文件时加载的 rule 文件，代码规范把只在改某一类文件时才用的条目挪进 `<layer>-<主题>.md`。都做完还超：线不调，close 不能调高报警线，也不为了过线删仍在生效的约束，PR 里写明哪一份仍超多少。压缩完由一个不带上下文的 subagent 对照改前版本逐条核对，commit 正文列出删除、合并与挪走的清单，PR 的「收尾时定的」写一句核对结论；删掉的内容 git 里都在。
 
 ## Session 策略
 
@@ -346,12 +350,13 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 ├── docs/planning/
 │   ├── OVERVIEW.md                  # 给用户看的总览：已有功能、路线图、待决、已完成
 │   ├── ARCHITECTURE.md              # 给 Claude 的全局：概念、约束、目录惯例、系统地图、架构规则（根 CLAUDE.md 导入）
-│   └── STEPS/                       # 每 step 一个文件：决议、Plan、实录
+│   ├── STEPS/                       # 每 step 一个文件：决议、Plan、实录
+│   └── MILESTONES/                  # 前置提示，每个 milestone 一份（close 第一次写提示时才出现，milestone 完成后删除）
 ├── scripts/
 │   ├── ci-wait.sh                   # 等 HEAD 这份代码在当前分支上那一轮 CI 的结果（execute / close / hotfix 调用）
 │   ├── ci-code-hash.sh              # 代码指纹：全部文件去掉不触发 CI 的路径后取 hash，ci-wait 按它找 run
-│   ├── doc-load.cjs                 # 量读写代码时自动读进多少文档（close 调用；--all 量整个项目）
-│   └── doc-load.test.cjs            # doc-load 自测（node 运行，49 用例，需要 git）
+│   ├── doc-load.cjs                 # 量读写代码时自动读进多少文档、OVERVIEW 各节多大（close 调用；--all 量整个项目）
+│   └── doc-load.test.cjs            # doc-load 自测（node 运行，56 用例，需要 git）
 └── .github/ci.yml.example           # CI 模板：推 step 分支与 main 时跑测试、类型检查 / 构建、e2e（bootstrap 实例化为 workflows/ci.yml）
 ```
 
@@ -390,7 +395,7 @@ node .claude/hooks/announce-phase.test.js
 
 - `CLAUDE.md`：git 约定按团队习惯改。语言与通用沟通风格（按产品负责人视角汇报、用日常说法）写在用户级 `~/.claude/CLAUDE.md`，换电脑要一起带上；项目里的「沟通风格」只写本流程专用的部分：哪些文档保持技术精确、阶段汇报的顺序与标记
 - `skills/*/SKILL.md`：各阶段步骤可按项目形态微调（如层推进顺序、验收要求）。常调的几个数：plan-step 的 step 上限（约 6000 行）与「一段装得下多少」的参照、execute-step 的代码审查默认档位（`xhigh`）
-- `.claude/rules/planning-docs.md`：压缩的报警线（ARCHITECTURE 1 万字符，其余每份 8000 字符，读写单个文件带进的文档 4 万字符；这几个数只由你改，close 不调）、域笔记结构按项目调整
+- `.claude/rules/planning-docs.md`：压缩的报警线（ARCHITECTURE 1 万字符，其余每份 8000 字符，读写单个文件带进的文档 4 万字符）与 OVERVIEW 的两个数（「已有功能」每条 300 字符、「待决」30 条），这几个数只由你改，close 不调；域笔记结构也可以按项目调整
 - `.claude/rules/review-precedents.md`：范围审查与测试检查不报的情形，随项目由 close 往里加，也可以自己删改
 - `.claude/settings.json`：commit / PR 的署名通过 Claude Code 的 `attribution` 设置控制
 - CI：模板在合并进 main 后会把同一份代码再跑一遍。想省掉，可以按代码指纹（`scripts/ci-code-hash.sh`）记下通过过的代码、认出来就跳过，记录要放在各轮 run 都读得到的地方（如自托管 runner 的本机目录）。main 设了必过的状态检查时，只改文档的 commit（如 Close）被 `paths-ignore` 跳过、没有检查结果，PR 会一直合不了：这种项目去掉 `paths-ignore`，让文档 commit 也跑一遍

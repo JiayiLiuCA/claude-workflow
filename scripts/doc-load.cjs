@@ -12,6 +12,8 @@
  *   ci.yml 的 paths-ignore 是同一份清单，改一处要改另两处（isCode）。
  * 只按改过的文件算：会话还会读没改的文件，实际读进的不少于这里报的。拿一份真实会话记录核对过，按它碰过的文件算出的
  * 每一份都在记录里；记录里多出的是经 Bash 读到的文件带进的。
+ * 另报不自动读进、但有上限的两样（上限在 planning-docs「OVERVIEW 与前置提示」）：OVERVIEW 各节、「已有功能」每条的字符数与
+ * 「待决」的条数；docs/planning/MILESTONES/ 下各份前置提示文件的字符数。
  * 字符数与 `wc -m` 一致（按 Unicode 字符，含 frontmatter）。
  * 扩展名用 .cjs：项目根 package.json 设了 "type": "module" 时照常按 CommonJS 加载。
  */
@@ -257,6 +259,71 @@ function measure(root, files, tracked) {
   };
 }
 
+/** 顶格的 `- ` 起一条，后面缩进的行算它的续行；空行跳过，顶格的其他内容结束这一条。 */
+function listItems(text) {
+  const out = [];
+  let cur = null;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^- /.test(line)) {
+      if (cur !== null) out.push(cur);
+      cur = line;
+    } else if (cur !== null && /^\s+\S/.test(line)) cur += "\n" + line;
+    else if (cur !== null && line.trim()) {
+      out.push(cur);
+      cur = null;
+    }
+  }
+  if (cur !== null) out.push(cur);
+  return out;
+}
+
+/** OVERVIEW 与前置提示文件的大小。没有 OVERVIEW 返回 null。HTML 注释（模板里的格式说明与例子）不算。 */
+function overviewStats(root) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(root, "docs/planning/OVERVIEW.md"), "utf8");
+  } catch {
+    return null;
+  }
+  const sections = text
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .split(/^(?=## )/m)
+    .filter((part) => part.startsWith("## "))
+    .map((part) => ({ name: part.split(/\r?\n/, 1)[0].slice(3).trim(), body: part.slice(part.indexOf("\n") + 1), size: chars(part) }));
+  const body = (name) => (sections.find((s) => s.name.startsWith(name)) || { body: "" }).body;
+  const features = listItems(body("已有功能"))
+    .map((item) => ({ name: (/\*\*(.+?)\*\*/.exec(item) || [null, item.slice(2, 14)])[1], size: chars(item) }))
+    .sort((a, b) => b.size - a.size);
+  const pending = listItems(body("待决")).filter((item) => /^- \[[ xX]\]/.test(item));
+  let milestones = [];
+  try {
+    milestones = fs
+      .readdirSync(path.join(root, "docs/planning/MILESTONES"))
+      .filter((f) => f.endsWith(".md"))
+      .sort()
+      .map((f) => ({ file: f, size: chars(fs.readFileSync(path.join(root, "docs/planning/MILESTONES", f), "utf8")) }));
+  } catch {
+    // 没有这个目录：还没有前置提示
+  }
+  return {
+    total: chars(text),
+    sections: sections.map(({ name, size }) => ({ name, size })),
+    features,
+    pending: pending.length,
+    pendingAcceptance: pending.filter((item) => /^- \[[ xX]\]\s*待验收/.test(item)).length,
+    milestones,
+  };
+}
+
+function formatOverview(o) {
+  return [
+    `OVERVIEW 共 ${o.total} 字符：${o.sections.map((s) => `${s.name} ${s.size}`).join("、") || "没有分节"}`,
+    `「已有功能」${o.features.length} 条，各条字符数：${o.features.map((f) => `${f.name} ${f.size}`).join("、") || "无"}`,
+    `「待决」${o.pending} 条，其中待验收 ${o.pendingAcceptance} 条`,
+    `前置提示文件：${o.milestones.map((m) => `${m.file} ${m.size}`).join("、") || "无"}`,
+  ].join("\n");
+}
+
 function format(result, scope) {
   const row = (d, note = "") => `${String(d.size).padStart(8)}  ${d.file}${note}`;
   const lines = [`开头固定读进 ${result.fixedTotal} 字符：`, ...result.fixed.map((d) => row(d))];
@@ -307,7 +374,9 @@ function main() {
     scope = { some: `相对 ${base} 改了`, none: `相对 ${base} 没有改代码文件。` };
   }
   console.log(format(measure(root, files, tracked), scope));
+  const overview = overviewStats(root);
+  if (overview) console.log(formatOverview(overview));
 }
 
 if (require.main === module) main();
-module.exports = { chars, globToRegExp, parsePaths, importsOf, isCode, measure, format };
+module.exports = { chars, globToRegExp, parsePaths, importsOf, isCode, measure, format, overviewStats, formatOverview };

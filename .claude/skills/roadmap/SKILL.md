@@ -1,6 +1,6 @@
 ---
 name: roadmap
-description: 路线图变更快速通道：新需求、砍功能、拆 milestone、合并 / 拆分 step、调整顺序。只改 OVERVIEW 的路线图、待决与「不做」，不写代码，不改历史 step 文件。
+description: 路线图变更快速通道：新需求、砍功能、拆 milestone、合并 / 拆分 step、调整顺序。只改 OVERVIEW 的路线图、待决与「不做」，以及 milestone 的前置提示文件，不写代码，不改历史 step 文件。
 when_to_use: 用户输入 "roadmap <变更描述>"、"调整路线图" 或 /roadmap <描述> 时执行。
 argument-hint: "<变更描述>"
 ---
@@ -15,7 +15,7 @@ argument-hint: "<变更描述>"
 
 # 第一步：读取
 
-1. OVERVIEW 开头的「不做」、「路线图」「待决」与「已完成」表（已完成的 step 只在表里，用来确定最大编号与用过的字母）
+1. OVERVIEW 开头的「不做」、「路线图」「待决」与「已完成」表（已完成的 step 只在表里，用来确定最大编号与用过的字母）；受影响 milestone 的前置提示文件（`docs/planning/MILESTONES/` 下，有的话）
 2. 受影响的 step 若已有 step 文件，读其 Plan 的「目标」「范围内」
 
 # 第二步：提出变更方案
@@ -27,6 +27,7 @@ argument-hint: "<变更描述>"
 - 拆 milestone：拆出所有说得清的 step，其余留在「待拆」（规则见 OVERVIEW「路线图」开头），该 milestone 状态改为「进行中」
 - 新需求先归入 milestone（现有的或新增的）：说得清的拆成 step，说不清的进「待拆」
 - 已有 step 编号不变，带字母的也一样；调顺序只挪条目在路线图里的位置，挪完核对各 step 的「依赖」都排在它前面，排不开就列为 ❓ 问用户。新增 step 排在最后的，编号接在最大编号之后；要插在已有 step 之间的（多为需求变化后要先做的调整），编号为前面那个数字 step 加下一个没用过的小写字母，如 Step 10 与 Step 11 之间依次为 10a、10b。废弃的 step 直接删除条目，数字与字母都不复用
+- 前置提示跟着条目走（milestone 的前置提示文件，写法见 planning-docs「OVERVIEW 与前置提示」）：拆出 step 时，「整个 milestone」一节里只和它有关的挪进它的小节；合并、拆分或挪到别的 milestone 的 step，小节跟着挪；废弃的 step，仍有用的提示挪给接手的 step 或「整个 milestone」一节，其余删
 - 已 plan 未 execute 的受影响 step，状态改为「需重跑 plan」
 - 变更带出的未决问题写进「待决」
 - 历史 step 文件不改

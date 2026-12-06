@@ -8,7 +8,7 @@ const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { chars, globToRegExp, parsePaths, importsOf, isCode, measure } = require("./doc-load.cjs");
+const { chars, globToRegExp, parsePaths, importsOf, isCode, measure, overviewStats } = require("./doc-load.cjs");
 
 let failed = 0;
 let total = 0;
@@ -83,6 +83,46 @@ write("src/features/ocr/server/chat/a.ts", "x");
 write("src/features/ocr/components/b.tsx", "x");
 write("src/features/export/server/c.ts", "x");
 write("e2e/d.spec.ts", "x");
+check("没有 OVERVIEW：不报", overviewStats(root) === null);
+write(
+  "docs/planning/OVERVIEW.md",
+  [
+    "# 总览",
+    "",
+    "## 已有功能",
+    "",
+    "<!-- 例：",
+    "- **注释里的例子**：不算 -->",
+    "",
+    "- **导出**：能导出 PDF。",
+    "  暂不支持 Excel。",
+    "- **识别**：" + "长".repeat(400),
+    "",
+    "## 路线图",
+    "",
+    "### Milestone 1：标题",
+    "- 目标：一句话",
+    "",
+    "## 待决",
+    "",
+    "- [ ] 用哪家 OCR（预计 Step 3 决定）",
+    "- [ ] 待验收：导出带页码，预期每页右下角有页码",
+    "- [x] 已定的还没删",
+    "不是条目的一行",
+    "",
+    "## 已完成",
+    "",
+    "| Step | 标题 |",
+    "",
+  ].join("\n"),
+);
+write("docs/planning/MILESTONES/01-ocr.md", "# Milestone 1 前置提示\n\n## 整个 milestone\n- 提示\n");
+const ov = overviewStats(root);
+check("OVERVIEW 分节", same(ov.sections.map((s) => s.name), ["已有功能", "路线图", "待决", "已完成"]));
+check("总字符数与文件一致", ov.total === chars(fs.readFileSync(path.join(root, "docs/planning/OVERVIEW.md"), "utf8")));
+check("已有功能：按条算，续行算进去，注释里的例子不算，长的在前", same(ov.features.map((f) => f.name), ["识别", "导出"]) && ov.features[0].size === chars("- **识别**：") + 400 && ov.features[1].size === chars("- **导出**：能导出 PDF。\n  暂不支持 Excel。"));
+check("待决：只数带方框的条目，待验收单独数", ov.pending === 3 && ov.pendingAcceptance === 1);
+check("前置提示文件逐份报字符数", same(ov.milestones, [{ file: "01-ocr.md", size: chars(fs.readFileSync(path.join(root, "docs/planning/MILESTONES/01-ocr.md"), "utf8")) }]));
 git("init", "-q", "-b", "main");
 git("add", "-A");
 git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "base");
@@ -110,7 +150,7 @@ const SCRIPT = path.join(__dirname, "doc-load.cjs");
 const run = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: path.join(root, "src"), encoding: "utf8" });
 git("checkout", "-q", "-b", "feat");
 write("src/features/export/server/e.ts", "x");
-write("docs/planning/OVERVIEW.md", "文档改动不算");
+write("docs/planning/STEPS/01-ocr.md", "文档改动不算");
 git("add", "-A");
 git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "feat");
 let out = run("main");
@@ -119,6 +159,7 @@ out = run();
 check("没给 base 又没有 origin/main：用 main", out.status === 0 && out.stdout.includes("相对 main 改了 1 个代码文件"));
 out = run("--all");
 check("--all：量全部代码文件", out.status === 0 && out.stdout.includes("全部已跟踪的 5 个代码文件"));
+check("有 OVERVIEW 时一并报它与前置提示文件", out.stdout.includes("「已有功能」2 条，各条字符数：识别 ") && out.stdout.includes("「待决」3 条，其中待验收 1 条") && out.stdout.includes("前置提示文件：01-ocr.md "));
 out = run("no-such-ref");
 check("base 不存在：退出码 2", out.status === 2);
 git("checkout", "-q", "main");
