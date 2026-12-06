@@ -19,11 +19,14 @@ argument-hint: "<改动描述>"
 
 # 流程
 
-1. **同步 main**：当前分支有未提交工作时先停下向用户确认（stash 或先完成）。`git fetch origin` 后切到 main，`git merge --ff-only origin/main`，快进失败停下问用户。main 受保护或用户要求时，改为从 origin/main 建 `fix/<slug>` 分支走 PR。
+1. **同步 main**：工作树有阶段标记（`.claude/workflow-phase` 存在）、又不是本会话自己写的时，这个文件夹多半正被别的会话用着（如 execute 交出的子会话）：停下，请用户确认它已结束，或到另一份代码副本（git worktree）里跑同一句。当前分支有未提交工作时先停下向用户确认（stash 或先完成）。`git fetch origin` 后切到 main，`git merge --ff-only origin/main`，快进失败停下问用户。main 受保护或用户要求时，改为从 origin/main 建 `fix/<slug>` 分支走 PR。无 origin 时跳过同步，直接在本地 main 上改。
 2. **改动**：修 bug 先写复现测试，确认它以该 bug 的症状失败，再修到通过。其他改到的行为没有测试覆盖的，能在量级内补就补。写不出测试的自己实测并说明方式。最后跑受影响的测试 / 类型检查。
 3. **文档**：改动让某句文档不再成立时，在同一 commit 里改掉那句。通常是该功能的域笔记（改了 edge case 行为），少数是 OVERVIEW「已有功能」（用户可见的能力变了）。否则不动文档，commit message 就是记录。
-4. **commit**：`Hotfix: <描述>`；直接推 main。走 PR 时（见第 1 步）经用户确认后创建，标题同 commit，正文按 `.claude/skills/close-step/SKILL.md` 第七步的 PR 格式，各段一两行：一句话结论、用户能看到什么不同、✅ 验收（怎么验证的）、⚠️ 合并风险。第 1 步从 step 分支切过来的，推完切回该分支。
-5. **汇报**：一行 `✅ <改了什么，用户能感知的变化>：<怎么验证的>`。有遗留或要用户处理的事，才按 CLAUDE.md「沟通风格」的汇报顺序往下加段。
+4. **commit**：`Hotfix: <描述>`；直接推 main（无 origin 不推）。走 PR 时（见第 1 步）推 `fix/<slug>` 分支：`git push -u origin HEAD`。
+5. **等 CI**：这次 commit 改到会触发 CI 的路径（`docs/planning/`、`.claude/` 与各级 CLAUDE.md 之外的文件）时，推完后台运行 `bash scripts/ci-wait.sh`（Bash 的 `run_in_background`，`timeout` 3600000），等它退出，不轮询：0 通过；1 没过，按输出的失败日志修，commit（`Hotfix: <描述>（CI fixes）`）、push、重做本条，同一处修过一次仍不过告诉用户；2 或超时把脚本打印的原因告诉用户（多半是没推上去，或 CI 在排队、没有可用的 runner）。只改文档的、无 origin 的不等。
+6. **建 PR**（走 PR 时）：CI 通过后（只改文档的不用等）经用户确认创建，标题同 commit，正文按 `.claude/skills/close-step/SKILL.md` 第七步的 PR 格式，各段一两行：一句话结论、用户能看到什么不同、✅ 验收（怎么验证的）、⚠️ 合并风险。
+7. **切回**：第 1 步从 step 分支切过来的，上面几条做完切回该分支。
+8. **汇报**：一行 `✅ <改了什么，用户能感知的变化>：<怎么验证的>`。有遗留或要用户处理的事，才按 CLAUDE.md「沟通风格」的汇报顺序往下加段。
 
 # 禁止事项
 

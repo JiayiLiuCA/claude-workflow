@@ -1,30 +1,29 @@
 ---
 name: close-step
-description: Close 阶段：Step N 验收通过后，把 execute 的 commit 正文与 Plan「文档影响」写到将来会被读到的地方（系统地图、路线图、待决、架构规则、域笔记、已有功能），校验路线图，在 step 文件追加实录并建 PR。
-when_to_use: 用户输入 "close step N"（可附 Execute 之外手动变更的说明）或 /close-step N 时执行。
+description: Close 阶段：Step N 审查做完、CI 通过后，把 execute 的 commit 正文与 Plan「文档影响」写到将来会被读到的地方（系统地图、路线图、待决、架构规则、域笔记、已有功能），校验路线图，在 step 文件追加实录并建 PR。
+when_to_use: execute 主会话在 CI 通过后交给子会话（task 为 "close step N"）；用户输入 "close step N"（可附 Execute 之外手动变更的说明）或 /close-step N 时同样执行。
 argument-hint: "N [Execute 之外的手动变更说明]"
 arguments: [step]
 ---
 
-你现在处于 **Step {N}** 的 Close 阶段。目标：用最少的阅读，把本 step 产生的信息写到将来消费它的地方，后续 session 不用翻历史。只改文档，不写代码。信息去处与写作原则见 `.claude/rules/planning-docs.md`，读写文档时自动加载。
+你现在处于 **Step {N}** 的 Close 阶段。目标：把本 step 产生的信息写到将来消费它的地方。只改文档，不写代码。信息去处与写作原则见 `.claude/rules/planning-docs.md`。
 
-**参数**：N = `$step`（为空或不是 step 编号则从触发语取。编号是数字，中途插入的 step 带小写字母后缀，如 `10a`；`{NN}` 是补零到两位的编号，字母照留，如 `03`、`10a`）；`$ARGUMENTS` 去掉 N 后是用户在 Execute 之外手动做的变更（如手改配置、手修数据），一并处理。
+**参数**：N = `$step`（为空或不是 step 编号则从触发语取。编号是数字，中途插入的 step 带小写字母后缀，如 `10a`；`{NN}` 是补零到两位的编号，字母照留，如 `03`、`10a`）；`$ARGUMENTS` 去掉 N 与「本任务按 skill 在压缩文档后派只读 subagent 核对」一行（execute 主会话交出时给的派 subagent 授权，不是变更）后，是用户在 Execute 之外手动做的变更（如手改配置、手修数据），一并处理。
 **续接**（resume / compact 后或新会话接着做时重新调用）：先看 `git status` 与 `git diff --stat` 判断哪些文档已改，跳过已完成的步骤，不重复 commit 或建 PR。
+**停下**：只在下文写明停下的地方停，其余自己定、不问用户。停下时把问题或原因写成最后一条消息后结束本轮，不用 AskUserQuestion，不清阶段标记；被叫回来接着做时先重写阶段标记。
 
 # 第零步：阶段标记与同步
 
 1. 用 Bash 执行 `printf 'close' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
-2. `git fetch origin` 后 `git merge origin/main`：step 期间落到 main 的 hotfix 与路线图变更先合进来，第四步的路线图校验才对着最新版本。有冲突停下，列出冲突文件交用户处理（本阶段只能改文档，代码冲突不要自己解）。无 origin 时跳过，下文的 `origin/main` 换成 `main`
+2. `git fetch origin` 后 `git merge origin/main`，有冲突停下，列出冲突文件；`git push -u origin HEAD`（合入带进了代码时，CI 在写文档期间跑）。无 origin 时跳过本条，下文的 `origin/main` 换成本地 `main`
 
 # 第一步：收集输入
 
 只读这三样：
 
 1. step 文件 Plan 节的「目标」「文档影响」「执行分段」：Grep 定位后读该段，不通读
-2. Execute commit 正文：`git log --no-merges origin/main..HEAD --format='%h %s%n%b'`。有分段时核对 P1 到末段齐全，缺段则 execute 未完成，停下询问
+2. Execute commit 正文：`git log --no-merges origin/main..HEAD --format='%h %s%n%b'`。核对各段与 `review fixes（代码审查）` 的 commit 齐全，缺了则 execute 未完成，停下
 3. `git diff --stat origin/main...HEAD`：动了哪些文件，其中哪些功能目录的 CLAUDE.md 已被 execute 更新
-
-以 `origin/main` 为基准，不用本地 `main`：PR 在 GitHub 上 merge 后本地 main 不会更新，拿它比会把上一个 step 的 commit 也算进来。
 
 之后只为写入而定点读要改的段落。不通读 diff，不读历史 step 文件。
 
@@ -36,29 +35,27 @@ arguments: [step]
 - 新增的功能目录、功能间依赖的变化：ARCHITECTURE「系统地图」，每个功能一行，写目录、技术职责、依赖。从 `git diff --stat` 看新目录，从 commit 正文看依赖变化
 - 仍约束后续工作的决定与知识：涉及多个功能的按 planning-docs「ARCHITECTURE」分全局规则与局部规则，局部规则的正文写进 `.claude/rules/<规则名>.md` 并在 ARCHITECTURE 加索引行；单个功能内的进该功能的域笔记。功能目录的 CLAUDE.md 由 execute 写，这里核对，缺了补；按层分的项目由 close 写进 `.claude/rules/<feature>.md`，新功能新建该文件，`paths` 列出该功能在各层的文件
 - `paths` 核对：对照 `git diff --stat`，本 step 新增的文件、首次受某条局部规则约束的已有功能的相关文件，要被所受约束的局部规则、以及（按层分的项目）所属功能的 rule 文件覆盖；plan 预先加的按实际文件名改，缺的补；所属功能不在索引「约束的功能」里的加上
-- 只和一处代码有关的「为什么」：核对那段代码的注释，已有就不写；没有就写进该功能的域笔记（close 不能改代码）
-- 技术选型变化（新库、换版本）与新代码约定：`.claude/rules/<layer>.md`
-- 本 step 出过的错（review fixes 与过门后修改的 commit、「验收」里的范围审查记录）：同类错误能被检查拦住的（固定写法、禁用的 API、文件放错位置），用 AskUserQuestion 问用户是否加 lint / 测试 / hook，同意的写进下一个 step 条目的「前置提示」，写明「plan 须纳入：加 <检查>」（下一个 step 还没拆出的，写进所属 milestone 的「前置提示」）；只能靠判断的，写进对应层的代码规范（bootstrap 生成的 `.claude/rules/<layer>.md`）；只涉及单个功能的，写进该功能的域笔记
+- 本 step 出过的错（两个 review fixes commit，用户验收、过目时修改的与 CI fixes 的 commit）：同类错误能被 lint / 测试 / hook 拦住（固定写法、禁用的 API、文件放错位置），且出过不止一次、或漏了的后果重（泄露数据、上线后不可用），检查又不会误拦正常写法的，写进下一个 step 条目的「前置提示」，写明「plan 须纳入：加 <检查>」（下一个 step 还没拆出的，写进所属 milestone 的「前置提示」）；其余的只收下一个写这类代码的 session 不知道就会再犯的：写成这类代码的做法与原因，不写这一次的经过与 Step 编号，进对应层的代码规范（`.claude/rules/<layer>.md`），只涉及单个功能的进该功能的域笔记；只出过一次、换个场景碰不到的不写，commit 正文就是记录
+- 各段与两个 review fixes 的 commit 正文里，测试检查、范围审查的条目被判断不成立的：同一类情形以后还会被报的，写进 `.claude/rules/review-precedents.md` 对应的一节，一条一句（哪类情形不算问题，原因），不写 Step 编号；收不收照那份文件开头的条件，只此一次的不写。新加的条目逐条列进总结
 - 本 step 决定了的「待决」项：从「待决」删除，结论已落在上面某处
-- 只是过程（为什么偏离、试过什么）：只进实录
 
 「文档影响」为「无」、commit 正文的偏离 / 临场决策 / 遗留都是「无」、本 step 也没出过错：跳过第三步。
 
 # 第三步：定点写入
 
-用 Edit 定点插入或改写，不重写整节。写进 ARCHITECTURE 与域笔记前，对涉及的代码 Grep 定位核对，以代码为准。推翻既有规则时直接改写成新结论，不留原文。
+按第二步的清单写入。写进 ARCHITECTURE 与域笔记前，对涉及的代码 Grep 定位核对，以代码为准。
 
 # 第四步：OVERVIEW
 
-1. **已有功能**：更新或新增相关功能的两三句，只用产品语言，不写目录
-2. **路线图校验**：逐条看后续 step 与 milestone 是否仍成立（依赖、范围、顺序、是否该新增或删除）。有变化按「路线图」开头的规则改，已 plan 未 execute 的标「需重跑 plan」，涉及取舍先用 AskUserQuestion 问用户；原因写进 commit 正文与实录
+1. **已有功能**：更新或新增相关功能的两三句
+2. **路线图校验**：逐条看后续 step 与 milestone 是否仍成立（依赖、范围、顺序、是否该新增或删除）。有变化按「路线图」开头的规则改，已 plan 未 execute 的标「需重跑 plan」，涉及取舍的停下问用户；原因写进 commit 正文与实录
 3. 删除 Step {N} 的路线图条目，在「已完成」表顶部插入一行：`| {N} | [<标题>](STEPS/{NN}-<slug>.md) | {日期} | <用户得到了什么，一句话> |`；所属 milestone 的 step 全部完成且没有「待拆」的，状态改为「已完成（{日期}，Step x–y）」，删去其「待拆」「前置提示」行
 4. 「待决」里预计由路线图中下一个 step 决定的超过 2 条：总结的 👉 里点名这几项，建议跑下一个 step 的 `/plan-step` 时作为特殊关注点先问
 5. 下一个 step 还没拆出：总结里建议下一步 `/roadmap 拆 Milestone X`
 
 # 第五步：压缩检查
 
-`wc -m` 量 ARCHITECTURE：超过 1 万字符（它每个 session 都会加载，上限最要紧），或本次碰过的域笔记与局部规则文件超过 8000 字符：用 AskUserQuestion 问用户是否顺带压缩，说明压缩只合并重复、删过时内容、把只约束部分功能的规则挪到用到时才加载的文件，并会列出清单。同意则按规则文件的「压缩」一节执行。
+`wc -m` 量 ARCHITECTURE 与本次碰过的域笔记、局部规则文件、层规范，按 planning-docs「压缩」一节判断压不压并执行。
 
 # 第六步：追加实录
 
@@ -80,13 +77,13 @@ arguments: [step]
 无变化，或改了什么 + 为什么。
 ~~~
 
-决议与 Plan 节保持原样；追加实录后整个文件是存档，不再修改。
+决议与 Plan 节保持原样。
 
 # 第七步：收尾
 
 1. commit：`Step {N} Close: <标题>`；正文写路线图变更原因（如有）与压缩的删除与合并清单（如有）
-2. 触及鉴权 / 数据访问 / 外部输入解析的 step，建议用户先跑 `/security-review`
-3. push 分支，提议创建 PR，**经用户确认后**创建。无 origin 时不 push、不建 PR，经用户确认后在本地把分支 merge 进 main。标题 `Step {N}: <标题>`；正文写给要核对这次改动的人，用产品语言，分段与 CLAUDE.md「沟通风格」的汇报顺序一致，没有内容的段不写。commit 清单 GitHub 已按阶段列出，正文不重复：
+2. 无 origin：跳过本条与第 3 条，停下，把第 3 条 PR 正文的内容写成给用户的消息，经用户确认后在本地把分支 merge 进 main，再做第 4 条起的各条。有 origin：`git push`，后台运行 `bash scripts/ci-wait.sh`（Bash 的 `run_in_background`，`timeout` 3600000）等它退出，确认这份代码的 CI 通过。退出码 1、2 或超时：停下，照脚本打印的原因写明（CI 没过、没找到 run、取不到 run 列表或还在排队），附 run 地址；close 不改代码，由 execute 主会话或用户修好后叫回来
+3. `gh pr create`，不等用户确认。标题 `Step {N}: <标题>`；正文写给要核对这次改动的人，用产品语言，分段与 CLAUDE.md「沟通风格」的汇报顺序一致，没有内容的段不写，不重复 commit 清单：
 
    ~~~markdown
    <一句话结论：合并后用户能做什么；有几处要核对的人留意>
@@ -105,12 +102,17 @@ arguments: [step]
    - 可能受影响：<功能>
    - 遗留：<本 step 不解决的问题，去了哪个 step>
 
+   ## 收尾时定的
+   - 加检查：<哪类错、下个 step 要加什么检查；没加的写进了哪条规范>
+   - 压缩：<哪几份文档、独立核对的结论；调高了报警线的写明调到多少、为什么>
+
    ## 👀 建议重点看
    - <地方>：<为什么值得看>
 
    详细记录在 `docs/planning/STEPS/{NN}-<slug>.md`。
    ~~~
 
-   「用户能看到什么不同」取自 Plan「目标」与第四步写进「已有功能」的内容；「和计划不一样的地方」取自 commit 正文「偏离」，本 step 引起的路线图调整也写在这里；「✅ 验收」「遗留」取自 commit 正文「验收」「遗留」，第五步压缩过的加一句独立核对的结论；「👀 建议重点看」列 review 修复过的、过门后用户要求改过的、改了数据格式或会删数据的地方。
-4. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`，再清空截图目录 `find "$(git rev-parse --show-toplevel)/.claude/verify" -mindepth 1 -delete 2>/dev/null || true`（目录不存在时跳过）：里面的审美截图与实测产物到这里已用完（用户看图的结论已写进 commit 正文「验收」，close 与之后的阶段都不读它们）；目录本身保留，下一个 step 的截图直接往里存
-5. 按 CLAUDE.md「沟通风格」的汇报顺序输出总结：结论一句（Step {N} 收尾完成，附 PR 链接）；这个 step 给用户带来了什么；路线图有无调整；⚠️ 合并风险，同 PR 正文；👀 给用户 review 的点；👉 下一步建议（下一个 step 的 `/plan-step`，或按第四步先 `/roadmap`），PR merge 后可选在 main 打 tag `step-{NN}`
+   「用户能看到什么不同」取自 Plan「目标」与第四步写进「已有功能」的内容；「和计划不一样的地方」取自 commit 正文「偏离」，本 step 引起的路线图调整也写在这里；「✅ 验收」「遗留」取自 commit 正文「验收」「遗留」；「收尾时定的」取自第二步「出过的错」与第五步；「👀 建议重点看」列 review 修复过的、验收时用户要求改过的、`review fixes（代码审查）` 之后没有经过审查的 commit、改了数据格式或会删数据的地方。
+4. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
+5. 清空截图目录：`find "$(git rev-parse --show-toplevel)/.claude/verify" -mindepth 1 -delete 2>/dev/null || true`（目录不存在时跳过）。里面的审美截图与一次性实测产物到这里已用完，目录本身保留
+6. 按 CLAUDE.md「沟通风格」的汇报顺序输出总结：结论一句（Step {N} 收尾完成，附 PR 链接；无 origin 时写已合进本地 main）；这个 step 给用户带来了什么；路线图有无调整；⚠️ 合并风险，同 PR 正文；👀 只列 `review fixes（代码审查）` 之后没有经过审查的 commit，`[过目]` 与 `[代定]` 条目已由 execute 主会话在验收与审查汇报时逐条列给用户或只报条数，不列，也不算进结论里等用户处理的事；👉 下一步建议（下一个 step 的 `/plan-step`，或按第四步先 `/roadmap`；下一个 step 已提前 plan 的，即本地有它的分支、最新的 Plan commit 以「（待定稿）」结尾，改为 PR merge 后在原来的项目文件夹里开新会话跑 `/execute-step`，开头自动定稿），PR merge 后可选在 main 打 tag `step-{NN}`

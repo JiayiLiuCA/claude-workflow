@@ -10,7 +10,7 @@ argument-hint: "<变更描述>"
 
 # 第零步：阶段标记与分支
 
-1. 用 Bash 执行 `printf 'roadmap' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`（此后 hook 只允许写文档）
+1. 工作树已有阶段标记（`.claude/workflow-phase` 存在）、又不是本会话自己写的时，这个文件夹多半正被别的会话用着（如 execute 交出的子会话），覆盖标记会拦住它写代码：停下，请用户确认它已结束，或到另一份代码副本（git worktree）里跑同一句。否则用 Bash 执行 `printf 'roadmap' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`（此后 hook 只允许写文档）
 2. 选分支：`git branch --show-current` 看进行中的是哪个 step。当前在 step 分支、且变更只涉及该 step，就留在该分支。否则在 main 上改：当前分支有未提交工作先停下问用户；`git fetch origin` 后切到 main，`git merge --ff-only origin/main`，快进失败停下问用户。main 受保护时改为从 `origin/main` 建 `docs/<slug>` 分支。无 origin 跳过同步
 
 # 第一步：读取
