@@ -46,26 +46,25 @@
 | `/design-draft` | 按产品说明出 HTML 设计稿到 `docs/design-reference/`：关键页定方向，再铺开其余页面 |
 | `/tech-stack` | 按产品说明与设计稿定技术方案，写 `docs/brief/TECH.md` |
 | `/bootstrap` | 项目启动：读上面三份（缺的补问），实例化文档、rules、CI 与 Step 0 plan（仅一次） |
-| `/plan-step N` | 有需要拍板的先分轮问清、写进决议，再写 step 文件的 Plan 节；含路线图对齐闸门 |
-| `/execute-step N [Pk]` | 严格按 step 文件写代码；验收全部自动化覆盖且无偏离时自行提交并提示下一段；分段时每段一个新 session |
-| `/close-step N` | 把本 step 的信息写到消费点，校验路线图，写实录并建 PR |
+| `/plan-step N` | 有需要拍板的先分轮问清、写进决议，再写 step 文件的 Plan 节；含路线图对齐闸门。上一个 step 用户验收通过、还没合并时可以提前 plan（在另一份代码副本里），合并后由 execute 开头定稿 |
+| `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段依次交给子会话（分了段的 step，每段提交前先做一次测试检查），写完请用户验收，再把审查交给子会话（范围审查与测试检查 → 修 → 代码审查 → 修 → 对这批修改再审一轮 → 修 → 需要时安全审查 → 修；原先要问用户的小事按推荐定、事后列出），有要用户看的等过目，之后 push 跑 CI，通过后把 close 交给子会话。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
+| `/close-step N` | 把本 step 的信息写到消费点，校验路线图，写实录，确认 CI 通过后建 PR。由 execute 主会话交给子会话，也可手动跑 |
 | `/hotfix <描述>` | 小改动快速通道，判据见 skill |
 | `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a） |
 
-Execute 的权威输入是 step 文件，不是对话。小 step 可以 plan、execute、close 同会话连跑，但 review 结论仍须回写 step 文件、close 仍以 commit 正文为准；大 step 阶段之间开新会话或 `/clear`。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续 review plan）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。启动前的三步与 bootstrap 不设阶段标记，resume 或 compact 后没有提示，同样自己重新调用当前的 skill。
-
-任务清单只在 execute（执行顺序）与 plan、product、tech-stack（待拍板问题）使用，只反映完成项数，不代表剩余时间。
+Execute 的权威输入是 step 文件，不是对话：plan 的 review 结论须回写 step 文件，close 以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续 review plan）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。启动前的三步与 bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI 时工作树也没有标记，这几种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。
 
 ## 阶段纪律（hooks 强制）
 
-阶段 skill 把阶段名写入 `.claude/workflow-phase`。Plan / Close / Roadmap 只允许写 `docs/planning/` 与 `.claude/rules/`；Execute 禁止写这两处。功能目录下的 CLAUDE.md 域笔记各阶段都可写。**被 hook 拦下即越界，不要换写法（`python -c`、`node -e` 等）绕过。** 上个 session 残留标记导致误拦时手动 `rm .claude/workflow-phase`。
+阶段 skill 把阶段名写入 `.claude/workflow-phase`。Plan / Close / Roadmap 只允许写 `docs/planning/` 与 `.claude/rules/`；Execute 禁止写这两处。功能目录下的 CLAUDE.md 域笔记各阶段都可写。**被 hook 拦下即越界，不要换写法（`python -c`、`node -e` 等）绕过。** 新会话开头不清标记：同一工作树里可能有别的会话（如 execute 交出的子会话）正在用它，要并行做别的事在另一份代码副本（git worktree）里开会话；确认是已结束会话留下的残留、又误拦时才手动 `rm .claude/workflow-phase`。
 
 ## Git 约定
 
-- 每个 step 一个分支 `feat/step-NN-<slug>`（NN 补零到两位；中途插入的 step 带字母后缀，如 `feat/step-10a-<slug>`、`Step 10a Plan: …`），plan 开始时 `git fetch origin` 后从 `origin/main` 创建，上一个 step 的 PR 须已 merge；close 开始时先合入最新 `origin/main`，之后建 PR 合回 main，merge 后可选打 tag `step-NN`
+- 每个 step 一个分支 `feat/step-NN-<slug>`（NN 补零到两位；中途插入的 step 带字母后缀，如 `feat/step-10a-<slug>`、`Step 10a Plan: …`），plan 开始时 `git fetch origin` 后从 `origin/main` 创建；上一个 step 有 `Step N Execute: 验收通过`（或已开始审查）的 commit、PR 还没 merge 时，可以在另一份代码副本里从它的本地分支创建、提前 plan，标题带（待定稿）先 commit，merge 后补进上一个 step 后来的改动再定稿；execute 只在上一个 step merge 后开始；execute 审查后合入最新 `origin/main` 再 push，CI 在 step 分支上跑；close 开始时再合一次，CI 通过后建 PR 合回 main，merge 后可选打 tag `step-NN`
 - 比较与同步一律以 `origin/main` 为基准：PR 在 GitHub 上 merge 后本地 main 不会自动更新
-- 阶段 commit：`Step N Plan|Execute|Close: <标题>`，分段 execute 加 `（Pk）`；execute 正文固定四段：偏离 / 临场决策 / 遗留 / 验收
-- 其他：`Product: …`、`Design: …`、`Tech: …`、`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`，默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR；还没有 origin 时跳过同步与 push）。改了路线图的 commit，正文写原因
+- 阶段 commit：`Step N Plan|Execute|Close: <标题>`，execute 的各段加 `（Pk）`，不分段的是 `（P1）`；execute 正文固定四段：偏离 / 临场决策 / 遗留 / 验收
+- 其他：`Product: …`、`Design: …`、`Tech: …`、`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`、`Workflow: …`（改流程与说明文件本身：`.claude/` 下的 skills、hooks、rules 与本文件，以及整理 planning 文档与域笔记），默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR）。改了路线图的 commit，正文写原因
+- 还没有 origin 时：跳过同步、push、等 CI 与建 PR，各 skill 里的 `origin/main` 换成本地 `main`；close 经用户确认后在本地把分支 merge 进 main
 
 ## 项目架构（自动导入）
 

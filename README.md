@@ -1,8 +1,8 @@
 # claude-workflow
 
-Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术选型三步备齐输入，bootstrap 据此搭好架子；之后 **Plan → Execute → Close** 三阶段循环，配 hotfix 与 roadmap 两条快速通道。
+Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术选型三步备齐输入，bootstrap 据此搭好架子；之后 **Plan → Execute → Close** 三阶段循环，配 hotfix 与 roadmap 两条快速通道。plan 定稿后，写代码、审查、CI 与建 PR 由一个主会话依次交给子会话连着跑完，人只在验收和合并时出现。
 
-源自一个 10 周 / 26 step / 137 commit 的生产项目（Electron + FastAPI 桌面应用，OCR / 本地 LLM / 模型训练三类重集成）的完整实践，并按实践教训做了系统性修订：plan 不写实现代码、文档只写当前状态、信息写到消费点、阶段纪律由 hooks 确定性强制。目标场景：中大型项目起步时搭好架子，把项目拆成线性的 step，step 之间把握大方向不跑偏。
+源自一个 10 周 / 26 step / 137 commit 的生产项目（Electron + FastAPI 桌面应用，OCR / 本地 LLM / 模型训练三类重集成）的完整实践，并按实践教训做了系统性修订：plan 不写实现代码、文档只写当前状态、信息写到消费点、阶段纪律由 hooks 确定性强制。之后在另一个生产项目上继续迭代，把 execute 到建 PR 这一段改成了现在的自动流程。目标场景：中大型项目起步时搭好架子，把项目拆成线性的 step，step 之间把握大方向不跑偏。
 
 ## 核心理念
 
@@ -13,11 +13,15 @@ Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术�
 - **信息写到消费点**：给后续 step 的提示写进那个 step 的路线图条目，功能知识写进功能目录，后续 session 不翻历史
 - **读取成本不随项目增长**：启动时只带固定上限的全局文档，plan 只读本 step 的路线图条目和相关代码，历史 step 文件没有人读
 - **Plan 描述行为与契约，不写实现代码**；「范围外」和「范围内」同等重要，防越界是这套流程的核心价值
-- **Execute 的权威输入是 step 文件，不是对话**；每个 step 从干净 context 开始，大 step 阶段间开新会话
-- **验收先写成测试，用户只看审美**：plan 给每条验收标准标明验证层级，功能性行为默认自动化测试；execute 过放行门（测试绿、无需用户验证、无偏离）就自行提交并提示下一段
+- **Execute 的权威输入是 step 文件，不是对话**；每一段、审查、收尾各在一个干净 context 的子会话里做，交接只靠 git commit 与 step 文件
+- **验收先写成测试，用户只看审美**：plan 给每条验收标准标明验证层级，功能性行为默认自动化测试；各段过放行门（测试绿、没有做不到的验收项、没有大偏离、测试检查查出的都处理过）就自行提交，全部写完后用户验收一次
+- **人只在该出现的地方出现**：plan 时拍板与 review，代码写完后验收，审查后有要看的才过目，最后合并 PR；其余步骤之间主会话接着往下做，不停下问要不要继续
+- **小事 Claude 定，事后列出**：用户看不到的实现细节直接定；界面上有先例或有易用性理由的照做并记下；审查里原先要问用户的事按推荐定。只有审美与偏好上拿不准的逐条列给用户，其余只报条数
+- **写代码的会话拥有代码**：Plan 只管功能与行为，代码怎么组织由 Claude 定，碰到重复就合并、结构挡路就先理顺，整理不改变行为
+- **审查与 CI 在建 PR 之前自动跑完**：范围审查、测试检查、代码审查、对修改的复查、需要时的安全审查依次做，查出的当场修；CI 在 step 分支上通过后才建 PR
 - **阶段纪律由 hooks 确定性强制**，不止靠模型自律
 - **汇报用产品语言、固定顺序**：进展与总结只讲用户能看到什么，已定的结论与现状在上，要用户看和决定的在下，👉 下一步收尾；技术细节进 commit 正文与给 Claude 的文档
-- **PR 写给人核对**：正文和阶段汇报同一套分段：一句话结论、用户能看到什么不同、和计划不一样的地方（有才写）、✅ 验收、⚠️ 合并风险与遗留、👀 建议重点看；commit 清单 GitHub 已按阶段列出，不重复；技术记录留在 step 文件，PR 只给路径。close、hotfix 与路线图改动建的 PR 都用这个格式
+- **PR 写给人核对**：正文和阶段汇报同一套分段：一句话结论、用户能看到什么不同、和计划不一样的地方（有才写）、✅ 验收、⚠️ 合并风险与遗留、收尾时定的、👀 建议重点看；commit 清单 GitHub 已按阶段列出，不重复；技术记录留在 step 文件，PR 只给路径。close、hotfix 与路线图改动建的 PR 都用这个格式
 
 ## 快速开始
 
@@ -34,24 +38,28 @@ Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术�
 
 ```text
 /plan-step N         → 有需要拍板的先分轮问清 → review plan（结论回写 step 文件）
-/execute-step N      → 过放行门自行提交，否则等验收（分段 plan：/execute-step N P1、P2…，每段新 session）
-/close-step N        → 信息写到消费点、路线图校验、实录 → merge PR
+/execute-step N      → 主会话依次交出各段 → 你验收 → 审查（查出的自己修）→ 有要看的才过目
+                       → CI → 收尾并建 PR → 你 merge PR
 
 /hotfix <描述>       （小改动：typo / 一行修复 / 依赖 bump，不走三阶段）
 /roadmap <变更描述>  （新需求 / 砍功能 / 拆 milestone / 合并拆分 step / 调顺序 / 中途插入 step，编号如 10a）
 ```
 
+`/close-step N` 不用自己跑：execute 主会话在 CI 通过后把它交给子会话。`/execute-step N Pk`（只做一段）、`/execute-step N review`（只做审查）、`/close-step N` 也都可以单独手动跑。
+
+**全自动需要 T3 Code**：主会话「交给子会话」用的是 T3 Code 的工具（`delegate_task` 等）。在普通 Claude Code 里流程同样能走完，只是每次交出改成主会话请你新开会话跑一句命令（如 `/execute-step N P1`、`/execute-step N review`、`/close-step N`），跑完回主会话说一声。
+
 斜杠形式是确定性调用，自然语言形式（`plan step 3`）同样有效，两种都可以在后面追加补充说明。
 
-**版本要求**：Claude Code 2.1.198 及以上（skill frontmatter 的 `when_to_use` / `arguments`、path-scoped rules、skill 占位符）。任务清单工具在 2.1.233 起的新模型上默认关闭，`.claude/settings.json` 已通过 `env.CLAUDE_CODE_ENABLE_TODO_TOOLS=1` 重新打开。
+**版本要求**：Claude Code 2.1.337 及以上。`scope-review`、`test-check` 两个审查 skill 用 `context: fork` 加 `background: false`（调用等结果返回才结束），在这个版本上实测；其余用到的是 skill frontmatter 的 `when_to_use` / `arguments`、path-scoped rules、skill 占位符（2.1.198 起）。另需装好并登录 `gh`：等 CI 与建 PR 用它。
 
 ### 已有项目
 
-把 `.claude/`、`docs/planning/`、`CLAUDE.md` 复制进项目，跑 `/bootstrap`（会读取现状后实例化文档）。技术栈以现有代码为准，不用跑 `/tech-stack`；`/product` 与 `/design-draft` 按需先跑。已有 `CLAUDE.md` 或 `.claude/settings.json` 时**合并而非覆盖**：把本脚手架的 PreToolUse / PostToolUse / SessionStart 条目并入既有 hooks 数组，`env` 同理。`.gitignore` 加上 `.claude/workflow-phase*` 与 `.claude/verify/`。如果设置了 `claudeMdExcludes`，不要排除功能目录下的 CLAUDE.md，否则域笔记不会自动加载。
+把 `.claude/`、`docs/planning/`、`scripts/ci-wait.sh`、`scripts/ci-code-hash.sh`、`CLAUDE.md` 复制进项目（还没有 CI 的再带上 `.github/ci.yml.example`），跑 `/bootstrap`（会读取现状后实例化文档）。技术栈以现有代码为准，不用跑 `/tech-stack`；`/product` 与 `/design-draft` 按需先跑。已有 `CLAUDE.md` 或 `.claude/settings.json` 时**合并而非覆盖**：把本脚手架的 PreToolUse / PostToolUse / SessionStart 条目并入既有 hooks 数组。已有 CI 的，照 `.github/ci.yml.example` 开头改触发条件（推 main、`feat/step-**`、`fix/**` 时跑，四行 `paths-ignore`），workflow 文件名用 `ci.yml`。`.gitignore` 加上 `.claude/workflow-phase*` 与 `.claude/verify/`。如果设置了 `claudeMdExcludes`，不要排除功能目录下的 CLAUDE.md，否则域笔记不会自动加载。
 
 ### 从旧版升级
 
-用新版覆盖 `.claude/hooks/`、`.claude/skills/`、`.claude/rules/planning-docs.md` 与 `CLAUDE.md` 的工作流章节，包括末尾导入 ARCHITECTURE 的一节（保留项目自己的 rules 与 `settings.local.json`；旧版的「关于本项目」按第 12 条处理），然后开一个新会话，让 Claude 按下面的清单搬家，单独一个 PR：
+用新版覆盖 `.claude/hooks/`、`.claude/skills/`、`.claude/rules/planning-docs.md` 与 `CLAUDE.md` 的工作流章节，包括末尾导入 ARCHITECTURE 的一节，并加上新版才有的 `.claude/rules/review-precedents.md`、`scripts/ci-wait.sh`、`scripts/ci-code-hash.sh`（保留项目自己的 rules 与 `settings.local.json`；旧版的「关于本项目」按第 12 条处理；`planning-docs.md` 里项目自己记的报警线例外照留）。升级放在两个 step 之间做，进行中的 step 先按旧版做完并合并。然后开一个新会话，让 Claude 按下面的清单搬家，单独一个 PR：
 
 1. `STEPS/STEP_NN_{discuss,plan,close}.md` 按 step 合并成 `STEPS/NN-<slug>.md`，依次放决议、Plan、实录三节，内容原样搬，不改写
 2. `PROGRESS.md` 的 step 索引变成 OVERVIEW「已完成」表；hotfix log 删除，git log 里有
@@ -66,10 +74,15 @@ Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术�
 11. 删除 `.claude/skills/discuss-step/`：discuss 已并入 plan（有需要拍板的事由 plan 先分轮问清），用新版覆盖不会删掉这个旧目录。残留的 `discuss` 阶段标记不再生效，按需 `rm .claude/workflow-phase`
 12. ARCHITECTURE 精简，按下面「ARCHITECTURE 精简」的步骤做
 13. 域笔记精简，按下面「域笔记精简」的步骤做，在第 12 条之后
-14. 确认 `.claude/hooks/package.json` 存在，内容为 `{ "type": "commonjs" }`，逐个复制 hook 文件覆盖的会漏掉它。项目根 `package.json` 设了 `"type": "module"` 时，缺了它 hook 一启动就因 `require is not defined` 退出，Claude Code 把这种退出当作放行且不提示，阶段拦截等于没有。补上后在项目根跑两个 hook 自测
+14. 确认 `.claude/hooks/package.json` 存在，内容为 `{ "type": "commonjs" }`，逐个复制 hook 文件覆盖的会漏掉它。项目根 `package.json` 设了 `"type": "module"` 时，缺了它 hook 一启动就因 `require is not defined` 退出，Claude Code 把这种退出当作放行且不提示，阶段拦截等于没有。补上后在项目根跑三个 hook 自测
 15. OVERVIEW 开头定位句下加一行 `不做：…`，从原需求文档与已有决定里取产品明确不做的事，每条带半句原因，没有写「暂无」；`/roadmap` 加需求时会对照它。`/product`、`/design-draft`、`/tech-stack` 只用于项目启动前，已有项目不用补跑；设计稿不是 `/design-draft` 格式的，execute 不会去维护它的组件库
+16. 删除 `.claude/hooks/clear-phase.js`（用新版覆盖不会删掉它）；`.claude/settings.json` 里 SessionStart 的 `startup|clear` 一条改成 `node "$CLAUDE_PROJECT_DIR/.claude/hooks/announce-phase.js" new`，删掉 `env.CLAUDE_CODE_ENABLE_TODO_TOOLS`（skill 不再用任务清单工具）。改完在项目根跑三个 hook 自测
+17. CI 改到合并前跑：`.github/workflows/ci.yml` 的触发改成推 main、`feat/step-**`、`fix/**`，加上 `docs/planning/**`、`.claude/**`、`CLAUDE.md`、`**/CLAUDE.md` 四行 `paths-ignore`，去掉 `pull_request` 触发（否则建 PR 后同一份代码再跑一遍）；workflow 文件名不是 `ci.yml` 的改名，或改 `scripts/ci-wait.sh` 里的名字
+18. 各层代码规范的「注释与测试」一节照 bootstrap skill 第四步的新版补齐，新增四条：一条行为只在最低一层测全、测试数据要让错的实现失败、只断言「没有」的要有正向断言、过期的测试按 bug 处理。测试检查只按这一节判
+19. OVERVIEW「路线图」开头讲 step 大小的那一句换成新版模板的（按功能拆、装到接近约 6000 行）
+20. `planning-docs.md`「压缩」开头的层规范报警线默认各 1.5 万字符：现有层规范已经超过的，先压一次；压不动的把那一句里的数改成够用的整数并写原因
 
-第 3 到 5 条是改写，让 Claude 在 commit 正文列出删除与合并清单，审这份清单即可。第 12、13 条由独立的 subagent 核对，不需要你审。
+第 3 到 5 条是改写，让 Claude 在 commit 正文列出删除与合并清单，审这份清单即可。第 12、13、20 条由独立的 subagent 核对，不需要你审。
 
 #### ARCHITECTURE 精简
 
@@ -129,9 +142,9 @@ ARCHITECTURE 每个 session 都会加载。目标是去掉 Claude 不是每次�
 
 | 阶段 | 触发语 | 产出 | 纪律（hooks 强制） |
 |---|---|---|---|
-| Plan | `/plan-step N` | 有需要拍板的先分轮问清，写进 step 文件「决议」节；step 文件「Plan」节；路线图对齐闸门 | 只能写文档 |
-| Execute | `/execute-step N [Pk]` | 代码 + 测试 + 域笔记 + 设计稿组件库同步；commit 正文记偏离 / 临场决策 / 遗留 / 验收；过放行门自行提交 | **禁止**写 planning 文档 |
-| Close | `/close-step N` | 信息写到消费点、路线图校验、本 step 出过的错转成检查或规则、step 文件「实录」节 + PR | 只能写文档 |
+| Plan | `/plan-step N` | 有需要拍板的先分轮问清，写进 step 文件「决议」节；step 文件「Plan」节；路线图对齐闸门。上一个 step 验收通过后就可以提前 plan | 只能写文档 |
+| Execute | `/execute-step N` | 主会话依次交出：各段（代码 + 测试 + 域笔记 + 设计稿组件库同步，过放行门自行提交）→ 用户验收 → 审查与修改 → CI → 收尾；commit 正文记偏离 / 临场决策 / 遗留 / 验收 | **禁止**写 planning 文档 |
+| Close | `/close-step N`（execute 交出，也可手动跑） | 信息写到消费点、路线图校验、本 step 出过的错转成检查或规则、文档超线自己压缩、step 文件「实录」节；CI 通过后建 PR，不问用户 | 只能写文档 |
 | hotfix | `/hotfix <描述>` | 小改动直接提交，文档有句子失效就顺手改 | 无标记 |
 | roadmap | `/roadmap <描述>` | 路线图与待决 | 只能写文档 |
 
@@ -139,16 +152,17 @@ ARCHITECTURE 每个 session 都会加载。目标是去掉 Claude 不是每次�
 
 ```mermaid
 flowchart LR
-    P["plan step N<br/>分轮拍板 → 写 Plan 节"] --> R{用户 review}
-    R -->|结论回写 step 文件| E["execute step N [Pk]<br/>严格按 plan 写代码"]
-    E --> G{"放行门<br/>测试绿 · 无 👀 · 无偏离"}
-    G -->|过| A["自行 commit"]
-    A -->|非末段| E
-    G -->|不过| V{用户验收}
-    V -->|问题| E
-    V -->|通过| C["close step N<br/>信息写到消费点"]
-    A -->|末段| C
-    C --> M["PR merge<br/>→ 下一个 step"]
+    P["plan step N<br/>分轮拍板，写 Plan 节"] --> R{用户 review}
+    R -->|结论回写 step 文件| S["各段 P1…Pk<br/>子会话写代码<br/>过放行门自行提交"]
+    S --> V{用户验收}
+    V -->|要改的，主会话改| V
+    V -->|功能可以了| RV["审查子会话<br/>范围 · 测试 · 代码 · 安全<br/>查出的当场修"]
+    RV --> L{"有替你定的事<br/>或看得到的变化"}
+    L -->|有，等你过目| CI["push<br/>CI 在 step 分支上跑"]
+    L -->|没有| CI
+    CI -->|没过，主会话修| CI
+    CI -->|通过| C["收尾子会话<br/>信息写到消费点，建 PR"]
+    C --> M["PR merge<br/>下一个 step"]
 ```
 
 ### 验收层级与放行门
@@ -159,9 +173,44 @@ plan 给每条验收标准标明验证层级，execute 按层级逐条自检：
 |---|---|---|
 | `[自动]` | 写成测试，plan 写出测试名；功能性行为（点了之后发生什么、表单校验、路由、错误呈现）默认在这一层 | execute 写，CI 跑 |
 | `[实测]` | Claude 用 e2e 框架的一次性脚本 / 浏览器工具 / curl / CLI 验证一次，产物不进 repo；只用于测试框架覆盖不到的集成点与实测数据，值得重复跑的升为 `[自动]` | Claude |
-| `[手动]` | 只允许审美（视觉、动效、手感）与本机无法复现的真实外部环境；审美项 Claude 先截图到 `.claude/verify/`，用户看图 | 用户 |
+| `[手动]` | 只允许审美（视觉、动效、手感）与本机无法复现的真实外部环境；审美项 Claude 先截图到 `.claude/verify/`，全部段写完后用户看图 | 用户 |
 
-段退出验收只允许前两层，审美项统一放 step 级验收。自检后三条全满足就过放行门：测试与类型检查 / build 绿、checklist 没有 👀（待用户确认）与 ❌、没有偏离或只有用户中途已裁决的小偏离。过门的段 execute 自行 commit，输出「✅ 已提交」与「👉 下一步」两行；末段同样自行 commit，完整汇报夹在这两行之间。不过门才等用户验收后 commit，commit 正文的「验收」段按用户结论改写，close 以它为准。「测试完全覆盖」的定义是每条验收标准都对应到一个通过的测试或一次实测，不用覆盖率。测试按「注释与测试」写，验收测试须在实现前因结果不符而失败过，「测试绿」才可信。放行门前，一个不带上下文的 subagent 对照 step 文件审一遍改动：漏做、多做、做错、测试写法。
+段退出验收只允许前两层，审美项统一放 step 级验收。每段自检后四条全满足才提交（放行门）：测试与类型检查 / build 绿；checklist 没有 ❌（待用户看的 👀 项不挡提交）；没有大偏离；测试检查查出的每一条都处理过（分了段的 step，每段提交前做一次测试检查）。「测试完全覆盖」的定义是每条验收标准都对应到一个通过的测试或一次实测，不用覆盖率。测试按「注释与测试」写，验收测试须在实现前因结果不符而失败过，「测试绿」才可信。
+
+### Execute 的一趟
+
+`/execute-step N` 起的是主会话。它只读 step 文件、git 记录与子会话的结果，自己不写代码（验收时你要改的、CI 没过的修复除外），所以 step 再大它的 context 也涨不了多少。顺序：
+
+1. **依次交出各段**：一次一段，每段一个子会话，做完按 git 判断（有这一段的 commit、工作树干净）。子会话停下问问题时，主会话把问题转给你、把答复发回
+2. **汇报，等你验收**：现在能做什么、和 plan 不一样的地方、要你亲自看的截图，以及「等你过目」清单
+3. **验收中的修改**：你要改的主会话自己改；你回「功能可以了」后进入审查
+4. **交出审查**：一个子会话从头做到尾，见下面「审查」。这时可以在另一份代码副本里提前做下一个 step 的 plan
+5. **过目与 CI**：审查里有替你定的事、或你看得到的变化才等你回复，没有就直接 push、等 CI；没过主会话修
+6. **交出收尾**：close 子会话写文档、确认 CI、建 PR，不等你确认；只在合入 main 有冲突、路线图涉及取舍、CI 没过时停下
+
+主会话主要在这几处停下等你：等验收；审查后有要看的；子会话的问题要转给你，或它做不下去；合入 main 有冲突；CI 修过一次仍不过或排不上。
+
+### 小事谁定
+
+| 情形 | 谁定 |
+|---|---|
+| 用户看不到的：实现细节、字段改名、Plan 漏列的必要连带修改 | Claude 定，记进 commit 正文 |
+| 用户看得到的呈现与交互：产品里有先例、设计稿有相近画法、只是措辞，或易用性上有理由定下来 | Claude 定，commit 正文里以 `[过目]` 标出 |
+| 用户看得到、上面几种都不是、又有两种以上看起来不同的做法 | 写代码的段停下问你；审查里按推荐定，以 `[代定]` 标出，事后逐条列给你 |
+| 方案更换、范围增减、契约或 schema 变化 | 中止，回到 plan |
+
+「等你过目」清单只逐条列审美与偏好上拿不准的（样子、位置、排法、动效、名称叫什么），其余只报条数，要看可以让它逐条列出。
+
+### 审查
+
+用户验收之后，一个审查子会话审整个 step 的改动，查出的问题自己修，原先要问用户的事按推荐定：
+
+1. **范围审查与测试检查**同时跑，用 `scope-review`、`test-check` 两个固定的只读 skill：前者对照整份 Plan 找漏做、多做、做错与 Plan 自相矛盾的地方；后者对照「注释与测试」找挡不住 bug 的测试。修完提交 `review fixes（范围与测试）`
+2. **代码审查**：`/code-review <档位> origin/main...HEAD`，默认 `xhigh`，验收时可以说别的档位。修完对这批修改再用 `medium` 审一轮
+3. **安全审查**：触及鉴权、数据访问或外部输入解析的 step 再跑 `/security-review`，排在代码审查的修改之后
+4. 全量测试、类型检查与 build 通过后提交 `review fixes（代码审查）`
+
+两个只读 skill 报了、又被判断不成立的情形，同一类以后还会被报的，由 close 记进 `.claude/rules/review-precedents.md`，下次不再报。
 
 ## 文档体系
 
@@ -241,7 +290,7 @@ backend/app/ocr/                     backend/app/models/ocr.py
 |---|---|
 | 任何会话 | 根 `CLAUDE.md` 与它导入的 ARCHITECTURE（启动时自动）；读到的代码所属功能的域笔记与 rules（自动） |
 | plan | OVERVIEW 中本 step 条目、所属 milestone 的前置提示与相关待决、相关代码、新代码受约束的局部规则正文 |
-| execute | 本 step 文件、相关代码、Plan 点名的局部规则正文 |
+| execute | 主会话：本 step 文件与 git 记录。各段：本 step 文件、前面各段的 commit 正文、相关代码、Plan 点名的局部规则正文。审查：本 step 文件、整个 step 的 commit 正文与改动 |
 | close | Plan 节的「目标」「文档影响」「执行分段」、commit 正文、`git diff --stat`，之后只为写入定点读 |
 | roadmap | OVERVIEW、受影响 step 的 Plan 目标 |
 | hotfix | 不额外预读 |
@@ -250,13 +299,17 @@ backend/app/ocr/                     backend/app/models/ocr.py
 
 ### 压缩
 
-close 发现 ARCHITECTURE 超过 1 万字符、或碰过的域笔记与局部规则文件超过 8000 字符时，会问你是否顺带压缩。压缩只允许合并重复、删除被取代的条目、把历史叙述改写成当前状态、把只约束部分功能的规则挪到用到时才加载的文件；仍在生效的约束不删，拿不准就保留。ARCHITECTURE 有固定顺序：先按写法改回，再把局部规则挪出去，再合并同主题的规则，最后删新代码违反也会被自动检查拦下的（只测现有功能的测试不算）；都做完还超，由你决定是否提高上限。压缩完由一个不带上下文的 subagent 对照改前版本逐条核对，再在 commit 正文列出删除、合并与挪走的清单；删掉的内容 git 里都在。
+close 量出 ARCHITECTURE 超过 1 万字符、或碰过的域笔记、局部规则文件（8000 字符）与层规范（1.5 万字符）超线时自己压缩，不问你。压缩只允许合并重复、删除被取代的条目、把历史叙述改写成当前状态、把只约束部分功能的规则挪到用到时才加载的文件；仍在生效的约束不删，拿不准就保留。ARCHITECTURE 有固定顺序：先按写法改回，再把局部规则挪出去，再合并同主题的规则，最后删新代码违反也会被自动检查拦下的（只测现有功能的测试不算）。都做完还超：ARCHITECTURE 的线不调，PR 里写明仍超多少；其余文件把线调到够用的整数并记下原因。压缩完由一个不带上下文的 subagent 对照改前版本逐条核对，commit 正文列出删除、合并与挪走的清单，PR 的「收尾时定的」写一句核对结论；删掉的内容 git 里都在。
 
 ## Session 策略
 
-小 step 可 plan → execute → close 同会话连跑（review 结论仍须回写 step 文件，close 仍以 commit 正文与 git diff 为准）；大 step 阶段间开新会话或 `/clear`。execute 单 session 装不下的 step 优先拆成几个 step；拆开单独没有意义的，由 plan 阶段拆成 P1/P2… 执行段（按功能切，先打通最细的完整路径），每段新开 session 执行（`/execute-step N P1`…），段末必须是可验证的完整状态，段间交接只靠 git commit 与 step 文件。段退出验收只有自动化与实测项，过放行门后 Claude 自行提交并提示下一段，用户只在末段看审美项。
+plan 一个会话。plan 定稿后开新会话（或 `/clear`）跑 `/execute-step N`，这个主会话一直开到 PR 建好；各段、审查、收尾都在它交出的子会话里做，每个子会话是干净的 context，交接只靠 git commit 与 step 文件。小 step 也可以 plan 与 execute 同会话连跑。
 
-plan-step 的分段阈值按 200K 窗口校准，1M 窗口的模型可以放宽，但仍以质量优先；关闭了 auto compact 时分段要更保守。resume 或 compact 之后 SessionStart hook 会播报当前阶段，按提示重新调用对应 skill 即可从中断处继续；新会话接着做未完成的阶段（如隔天继续 review plan）也一样，先重新调用该阶段的 skill。
+execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按功能切，先打通最细的完整路径），段末必须是可验证的完整状态。一个 step 以约 6000 行功能代码加同量级的测试为上限：审查在最后一次读完整个 step，用户也要等全部段写完才验收；超过就拆成几个 step，按功能拆，在此前提下装满，这样用户启动、验收、合并的次数少，agent 连着跑的时间长。plan-step 里「一段装得下多少」的参照是在 1M context 的模型上量的，窗口更小的模型按比例收紧。
+
+**提前 plan**：上一个 step 你验收通过后（审查、CI、收尾还在后台跑），就可以在另一份代码副本（git worktree）里开会话跑下一个 step 的 `/plan-step`。它从上一个 step 的分支开出来，你确认后先存成「待定稿」；上一个 step 合并后，`/execute-step` 开头会补进后来的改动、自动定稿。提前 plan 要求 PR 用 merge commit 合并：squash 或 rebase 合并后，提前 plan 的分支还带着上一个 step 原来的 commit，合入 main 时会在代码上冲突。
+
+**同一个文件夹同时只给一个 step 用**：阶段标记与检出的分支都是整个工作树共用的，要并行做别的事，在另一份代码副本里开会话。新会话开头不清阶段标记，它多半属于还在跑的子会话。resume 或 compact 之后 SessionStart hook 会播报当前阶段，按提示重新调用对应 skill 即可从中断处继续；新会话接着做未完成的阶段（如隔天继续 review plan）也一样，先重新调用该阶段的 skill。execute 主会话在等你验收、等 CI 时工作树没有标记、hook 不会播报，这时续接要自己重新调用 `/execute-step N`，它按 git 记录接着做。
 
 ## 目录结构
 
@@ -264,19 +317,21 @@ plan-step 的分段阈值按 200K 窗口校准，1M 窗口的模型可以放宽�
 .
 ├── CLAUDE.md                        # 项目指令：沟通风格、文档地图、触发语 → skill、阶段纪律、git 约定；末尾导入 ARCHITECTURE
 ├── .claude/
-│   ├── settings.json                # hooks 配置（PreToolUse / PostToolUse / SessionStart）+ env
+│   ├── settings.json                # hooks 配置（PreToolUse / PostToolUse / SessionStart）
 │   ├── rules/
-│   │   └── planning-docs.md         # 文档写作规则与信息去处（读写文档时自动加载）
+│   │   ├── planning-docs.md         # 文档写作规则与信息去处（读写文档时自动加载）
+│   │   └── review-precedents.md     # 审查的判例：范围审查与测试检查不报的情形，close 接着往里加
 │   │                                # bootstrap 会在这里生成 backend.md / frontend.md 等代码规范
 │   ├── hooks/
 │   │   ├── phase-guard.js           # PreToolUse：按阶段拦截越界写入（Write/Edit + Bash/PowerShell 启发式）
 │   │   ├── phase-guard.test.js      # 守卫自测（node 运行，56 用例）
 │   │   ├── phase-audit.js           # PostToolUse：Bash/PowerShell 之后用 git status 兜底审计
 │   │   ├── phase-audit.test.js      # 审计自测（node 运行，19 用例，需要 git）
-│   │   ├── clear-phase.js           # SessionStart(startup|clear)：清残留阶段标记
-│   │   ├── announce-phase.js        # SessionStart(resume|compact)：播报当前阶段、提示重调 skill
+│   │   ├── announce-phase.js        # SessionStart：续接时播报当前阶段、提示重调 skill；新会话只播报、不清标记
+│   │   ├── announce-phase.test.js   # 播报自测（node 运行，13 用例）
 │   │   └── package.json             # 声明 CommonJS：项目根设了 "type": "module" 时 hook 照常加载
 │   ├── skills/                      # product / design-draft / tech-stack / bootstrap / plan-step / execute-step / close-step / hotfix / roadmap
+│   │                                # scope-review / test-check：只读的审查 skill，只由 execute-step 调用
 │   └── verify/                      # execute 的审美截图与实测产物（gitignored，运行时才出现，close 收尾时清空）
 ├── docs/brief/                      # /product 与 /tech-stack 产出（运行后才出现）：PRODUCT.md、TECH.md
 ├── docs/design-reference/           # /design-draft 产出（运行后才出现）：tokens.css、组件、pages/、README 页面对照表
@@ -284,7 +339,10 @@ plan-step 的分段阈值按 200K 窗口校准，1M 窗口的模型可以放宽�
 │   ├── OVERVIEW.md                  # 给用户看的总览：已有功能、路线图、待决、已完成
 │   ├── ARCHITECTURE.md              # 给 Claude 的全局：概念、约束、目录惯例、系统地图、架构规则（根 CLAUDE.md 导入）
 │   └── STEPS/                       # 每 step 一个文件：决议、Plan、实录
-└── .github/ci.yml.example           # CI 模板：测试、类型检查 / 构建、e2e（bootstrap 实例化为 workflows/ci.yml）
+├── scripts/
+│   ├── ci-wait.sh                   # 等 HEAD 这份代码在当前分支上那一轮 CI 的结果（execute / close / hotfix 调用）
+│   └── ci-code-hash.sh              # 代码指纹：全部文件去掉不触发 CI 的路径后取 hash，ci-wait 按它找 run
+└── .github/ci.yml.example           # CI 模板：推 step 分支与 main 时跑测试、类型检查 / 构建、e2e（bootstrap 实例化为 workflows/ci.yml）
 ```
 
 项目跑起来之后，功能目录里会逐步出现 `CLAUDE.md` 域笔记，例如 `backend/app/ocr/CLAUDE.md`。
@@ -295,7 +353,7 @@ plan-step 的分段阈值按 200K 窗口校准，1M 窗口的模型可以放宽�
 
 1. **`phase-guard.js`（PreToolUse）**：Write / Edit / NotebookEdit 按路径判断；Bash / PowerShell 从命令文本启发式提取写入目标（重定向、heredoc 首行、tee、sed -i、mv / cp / rm / touch / mkdir、git rm / mv、Set-Content / Out-File / Remove-Item 等），越界写入直接拒绝。含变量或命令替换的路径 fail-open，但文本里出现 `docs/planning` 或 `.claude/rules` 的一律按文档处理；`git restore` / `git clean` 不算写入，审计要求回滚时不会被自己拦住。必须拦 Bash 的原因：auto 权限模式下 Claude Code 会引导模型优先用 Bash 改文件，只拦 Write/Edit 等于没拦。
 2. **`phase-audit.js`（PostToolUse）**：每次 Bash / PowerShell 之后跑 `git status`，execute 阶段文档范围内不该有未提交改动，其他阶段文档范围外不该有；发现即报告并要求回滚。同一组文件只报一次。
-3. **SessionStart**：`clear-phase.js` 在新会话清除残留标记；`announce-phase.js` 在 resume / compact 时播报当前阶段并提示重新调用 skill。
+3. **`announce-phase.js`（SessionStart）**：resume / compact 时播报当前阶段并提示重新调用 skill；新会话（startup / clear）发现工作树已有阶段标记时只播报、不清除，因为它多半属于同一工作树里还在跑的子会话，清掉了那个子会话就失去拦截。
 
 域笔记（功能目录下的 `CLAUDE.md`，根目录与 `.claude/` 下的除外）两道检查都放行。截图目录 `.claude/verify/` 既非文档也非代码，各阶段都可写，close 收尾时清空。启发式拦不住的写法（`python -c` / `node -e` 里的 fs 调用）由审计兜底。
 
@@ -304,24 +362,28 @@ hook 用 CommonJS 写，`.claude/hooks/package.json` 声明 `"type": "commonjs"`
 ```text
 node .claude/hooks/phase-guard.test.js
 node .claude/hooks/phase-audit.test.js
+node .claude/hooks/announce-phase.test.js
 ```
 
-仍遇误拦时手动 `rm .claude/workflow-phase`。不想要 hooks：删除 `.claude/settings.json` 中的 `hooks` 段与 `.claude/hooks/` 目录，纪律退化为 skill 文本约束。
+确认是已结束会话留下的残留、又误拦时手动 `rm .claude/workflow-phase`。不想要 hooks：删除 `.claude/settings.json` 中的 `hooks` 段与 `.claude/hooks/` 目录，纪律退化为 skill 文本约束。
 
 ## 与 Claude Code 内建能力的配合
 
-- **`/code-review`**：execute-step 在末段验收后建议 `/code-review high origin/main...HEAD`。不要用 `--fix`：它的修改在会话 checkpoint 之外、`/rewind` 撤不掉，也绕过 execute 的分流规则。触及鉴权 / 数据访问的 step，close-step 建 PR 前提示 `/security-review`。
+- **`/code-review` 与 `/security-review`**：execute 的审查自动跑，不用你记着：`/code-review <档位> origin/main...HEAD`（默认 `xhigh`），修完对这批修改再用 `medium` 审一轮；触及鉴权 / 数据访问 / 外部输入解析的 step 再跑 `/security-review`。都不加 `--fix`：结果由审查的会话逐条分流后自己修。
+- **T3 Code**：主会话把段、审查、收尾交给子会话，用的是 T3 Code 的工具（`delegate_task`、`task_status`、`t3_thread_send` 等）。没有它们时各 skill 写了退路：由用户新开会话跑同一句命令，跑完回主会话说一声。
 - **frontend-design skill**：`/design-draft` 定配色、字体与整体方向时会加载（`/plugin install frontend-design@claude-plugins-official`）；没装也能出稿，页面结构与产出格式以 `/design-draft` 为准。
-- **subagent**：execute 的大规模机械改造用 `fork` 类型并行分组（继承 step 文件与已读代码）。
+- **subagent**：execute 的大规模机械改造用 `fork` 类型并行分组；`scope-review`、`test-check` 是 `context: fork` 的 skill，各在一个不带上下文的 subagent 里跑、只出报告；close 压缩文档后派一个不带上下文的 subagent 核对。
 - **浏览器工具**：execute 的 `[实测]` 项与审美截图用 Claude in Chrome（截图 `save_to_disk` 后挪进 `.claude/verify/`）或 e2e 框架的一次性脚本。值得重复跑的写成 `[自动]` 进 repo、CI 跑；浏览器 MCP 是否可用取决于环境。
-- **不适合的**：阶段 skill 不要加 `context: fork`（它们需要与用户交互）；不要用 skill frontmatter 的 `hooks` 取代标记文件（skill hook 在整个 session 持续生效，同会话连跑 plan → execute 会叠加相反规则）；不要给阶段 skill 设 `disable-model-invocation`（会让自然语言触发失效）。
+- **不适合的**：阶段 skill 不要加 `context: fork`（它们需要与用户交互；只读、只出报告的 `scope-review` 与 `test-check` 才用）；不要用 skill frontmatter 的 `hooks` 取代标记文件（skill hook 在整个 session 持续生效，同会话连跑 plan → execute 会叠加相反规则）；不要给阶段 skill 设 `disable-model-invocation`（会让自然语言触发失效）。
 
 ## 定制
 
 - `CLAUDE.md`：git 约定按团队习惯改。语言与通用沟通风格（按产品负责人视角汇报、用日常说法）写在用户级 `~/.claude/CLAUDE.md`，换电脑要一起带上；项目里的「沟通风格」只写本流程专用的部分：哪些文档保持技术精确、阶段汇报的顺序与标记
-- `skills/*/SKILL.md`：各阶段步骤可按项目形态微调（如层推进顺序、验收要求）
-- `.claude/rules/planning-docs.md`：压缩阈值、域笔记结构按项目调整
-- `.claude/settings.json`：不想恢复任务清单工具就删掉 `env.CLAUDE_CODE_ENABLE_TODO_TOOLS`（skill 会退化为文字清单）；commit / PR 的署名通过 Claude Code 的 `attribution` 设置控制
+- `skills/*/SKILL.md`：各阶段步骤可按项目形态微调（如层推进顺序、验收要求）。常调的几个数：plan-step 的 step 上限（约 6000 行）与「一段装得下多少」的参照、execute-step 的代码审查默认档位（`xhigh`）
+- `.claude/rules/planning-docs.md`：压缩的报警线（域笔记与局部规则 8000 字符、层规范 1.5 万字符）、域笔记结构按项目调整
+- `.claude/rules/review-precedents.md`：范围审查与测试检查不报的情形，随项目由 close 往里加，也可以自己删改
+- `.claude/settings.json`：commit / PR 的署名通过 Claude Code 的 `attribution` 设置控制
+- CI：模板在合并进 main 后会把同一份代码再跑一遍。想省掉，可以按代码指纹（`scripts/ci-code-hash.sh`）记下通过过的代码、认出来就跳过，记录要放在各轮 run 都读得到的地方（如自托管 runner 的本机目录）。main 设了必过的状态检查时，只改文档的 commit（如 Close）被 `paths-ignore` 跳过、没有检查结果，PR 会一直合不了：这种项目去掉 `paths-ignore`，让文档 commit 也跑一遍
 
 ## License
 
