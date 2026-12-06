@@ -6,7 +6,7 @@ argument-hint: "<变更描述>"
 ---
 
 你现在处于 Roadmap 变更通道。变更描述：`$ARGUMENTS`（为空则从对话取）。目标：把路线图改到与最新认知一致，原因留在 commit 正文里。
-**续接**（resume / compact 后或新会话接着做时重新调用）：先看 `git diff` 里 OVERVIEW 已改了什么，跳过已完成的步骤，不重复 commit。
+**续接**（resume / compact 后或新会话接着做时重新调用）：先看 `git diff` 里 OVERVIEW 与前置提示文件已改了什么，跳过已完成的步骤，不重复 commit。
 
 # 第零步：阶段标记与分支
 
