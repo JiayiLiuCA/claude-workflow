@@ -153,7 +153,7 @@ ARCHITECTURE 每个 session 都会加载。目标是去掉 Claude 不是每次�
 | Execute | `/execute-step N` | 主会话依次交出：各段（代码 + 测试 + 域笔记 + 设计稿组件库同步，过放行门自行提交）→ 用户验收 → 审查与修改 → CI → 收尾；commit 正文记偏离 / 临场决策 / 遗留 / 验收 | **禁止**写 planning 文档 |
 | Close | `/close-step N`（execute 交出，也可手动跑） | 信息写到消费点、路线图校验、本 step 出过的错转成检查或规则、文档超线自己压缩、step 文件「实录」节；CI 通过后建 PR，不问用户 | 只能写文档 |
 | hotfix | `/hotfix <描述>` | 小改动直接提交，文档有句子失效就顺手改 | 无标记 |
-| roadmap | `/roadmap <描述>` | 路线图与待决 | 只能写文档 |
+| roadmap | `/roadmap <描述>` | 路线图、待决与前置提示文件 | 只能写文档 |
 
 「文档」= `docs/planning/` + `.claude/rules/`。功能目录下的 `CLAUDE.md` 域笔记各阶段都可写。
 

@@ -3,7 +3,7 @@
  * doc-load.cjs — 量「读写代码时自动读进多少文档」。只报数、不判断：报警线写在 .claude/rules/planning-docs.md「压缩」，只在那一处改。
  * 用法：node scripts/doc-load.cjs [base]   本分支相对 base 改过的代码文件（base 缺省 origin/main，没有 origin 时 main）
  *       node scripts/doc-load.cjs --all    全部已跟踪的代码文件（升级、整理文档时用）
- * 用它的：close-step 第五步。自测：node scripts/doc-load.test.cjs
+ * 用它的：close-step 第四步（取 OVERVIEW 的数）与第五步。自测：node scripts/doc-load.test.cjs
  *
  * 按 Claude Code 的加载规则算，不读会话记录（记录格式没有文档保证，子会话的记录也不在同一处）：
  * - 开头固定读进：根 CLAUDE.md、.claude/CLAUDE.md、它们用 @路径 导入的文件、.claude/rules/ 下没有 paths 的 rule。
