@@ -1,13 +1,23 @@
-# CI 模板 — bootstrap 阶段按项目技术栈实例化为 ci.yml 后删除本文件。
-# 保留适用的 job、删除其余；替换 <> 占位符。
-# 目标：PR 与 main push 时自动跑测试与构建，让「测试全绿」不依赖本地自觉。
-# execute 的放行门以同一套测试为依据，e2e 也要在这里跑。
+# CI 模板 — bootstrap 阶段按项目技术栈实例化为 .github/workflows/ci.yml 后删除本文件。
+# 保留适用的 job、删除其余；替换 <> 占位符。文件名必须是 ci.yml：scripts/ci-wait.sh 按这个名字找 run。
+# 目标：全套检查在建 PR 之前跑完，让「测试全绿」不依赖本地自觉。e2e 也要在这里跑。
+# - 推 step 分支（feat/step-*）与 hotfix 分支（fix/*）时跑：execute 审查做完、合入 origin/main 后 push，
+#   主会话用 scripts/ci-wait.sh 等这一轮的结果，没过由它修；通过后 close 才建 PR。所以 PR 事件不用再触发一遍。
+# - 推 main 时跑：PR 合并与直接推 main 的 hotfix。合并进来的代码在分支上已经测过，这里会再跑一遍；
+#   想省掉，可以按代码指纹（scripts/ci-code-hash.sh）记下通过过的代码、认出来就跳过，记录要放在各轮 run 都读得到的地方
+#   （如自托管 runner 的本机目录）。
+# - 只改 paths-ignore 里的路径不触发：这些文件不参与构建与测试。清单与 scripts/ci-code-hash.sh 里去掉的路径是同一份，
+#   改一处要改另一处。
 name: CI
 
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: [main, "feat/step-**", "fix/**"]
+    paths-ignore:
+      - "docs/planning/**"
+      - ".claude/**"
+      - "CLAUDE.md"
+      - "**/CLAUDE.md"
 
 jobs:
   # ---- Python 后端示例 ----
