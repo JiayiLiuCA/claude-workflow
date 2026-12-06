@@ -64,9 +64,11 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 
 # 第四步：代码规范 rules
 
-按技术栈分层写 `.claude/rules/<layer>.md`（如 `backend.md`、`frontend.md`），frontmatter **必须带 `paths`**（如 `backend/**`），否则每个会话都会加载。内容按技术栈惯例简洁地写：该层的技术选型（语言与版本、框架、主要库、数据库）与类型要求、错误处理模式、日志约定、命名约定（文件 / 类 / 函数 / DB 表 / API 路由）、测试约定（框架、目录、跑法；有 UI 的层写明 e2e 框架、怎么起 app、截图存 `.claude/verify/`）。
+按技术栈分层写 `.claude/rules/<layer>.md`（如 `backend.md`、`frontend.md`），frontmatter **必须带 `paths`**（如 `backend/**`），否则每个会话都会加载。`paths` 写全这一层的文件，含它的测试与 e2e 用例（「注释与测试」靠它读到），又只写这一层的：前后端文件在同一个功能目录里时按文件类别写（如 `src/features/*/server/**`、`**/*.tsx`），不写整个功能目录，否则改一层的文件会把另一层的规范也读进来。`<layer>.md` 只写改这一层任何文件都要用的，按技术栈惯例简洁地写：该层的技术选型（语言与版本、框架、主要库、数据库）与类型要求、错误处理模式、日志约定、命名约定（文件 / 类 / 函数 / DB 表 / API 路由）、测试约定（框架、目录、跑法；有 UI 的层写明 e2e 框架、怎么起 app、截图存 `.claude/verify/`）。
 
-代码只有 Claude 读，写法按「让下一个 session 少走几轮、少犯错」来定。每份 rule 都必须有「注释与测试」一节，按下面的内容写，示例换成该层的语法：
+只在改某一类文件时才用的内容不写进 `<layer>.md`，另写一份 `.claude/rules/<layer>-<主题>.md`：判据与不拆的三节见 `.claude/rules/planning-docs.md`「信息去处」代码约定那一行，报警线见它的「压缩」。此时没有这类内容就不建，之后 close 往代码规范加条目时按同一判据放。
+
+代码只有 Claude 读，写法按「让下一个 session 少走几轮、少犯错」来定。每层的 `<layer>.md` 都必须有「注释与测试」一节（拆出的 `<layer>-<主题>.md` 不重复写），按下面的内容写，示例换成该层的语法：
 
 ~~~markdown
 ## 注释与测试
@@ -85,18 +87,18 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 - 改代码时同步改相关注释与测试，过期注释、名字说的情形已不成立的测试、被代码静默忽略的测试输入都按 bug 处理。
 ~~~
 
-这一节也是 execute 审查里测试检查（`test-check` skill）的判据：它只报引得出这一节某一句的问题，所以上面各条都要写进每一份 rule，不删减。
+这一节也是 execute 审查里测试检查（`test-check` skill）的判据：它只报引得出这一节某一句的问题，所以上面各条都要写进每层的 `<layer>.md`，不删减。
 
-有 design reference 时在前端 rule 写「设计稿」一节：
+有 design reference 时在前端的 `<layer>.md` 写「设计稿」一节（plan 与 execute 按节名找它，不拆出去）：
 
 - `/design-draft` 产出的（有 `tokens.css` 与 README 页面对照表）：不抄数值与组件清单。写明：做页面前先读 `docs/design-reference/README.md`（设计原则、页面对照表），再读对应页面稿；组件按 `components.html` 的变体与状态实现，页面稿里没有的先复用已有组件；Step 0 把 `tokens.css` 接进样式代码后两边同步维护，新增组件库里没有的公用组件、改已有组件的样子或样式数值时，同一个提交里更新设计稿的 `components.css`、`components.html`、README 组件表与 `tokens.css`（execute-step「段」第四步第 2 条），两边不一致时以代码为准。
-- 其他格式（Figma 导出、截图等）：逐个阅读，把使用原则、**实际出现**的 design tokens（颜色 / 字体 / 间距 / 圆角 / 阴影，标注来源文件，不自行发挥）、核心复用组件清单（布局壳 / 表格 / 表单控件 / 状态进度 / modal 等）写进这一节。
+- 其他格式（Figma 导出、截图等）：逐个阅读，「设计稿」一节只写设计稿放在哪、哪个页面对哪一份；抄下来的使用原则、**实际出现**的 design tokens（颜色 / 字体 / 间距 / 圆角 / 阴影，标注来源文件，不自行发挥）、核心复用组件清单（布局壳 / 表格 / 表单控件 / 状态进度 / modal 等）写进 `<layer>-design.md`，`paths` 写界面文件（组件与样式文件），「设计稿」一节留一句指路。
 
-没有则在前端 rule 注明 UI 规范待定。
+没有则在前端的 `<layer>.md` 注明 UI 规范待定。
 
 # 第五步：CI
 
-把 `.github/ci.yml.example` 按技术栈改写为 `.github/workflows/ci.yml`（测试 job + 类型检查 / 构建 job，有 UI 时加 e2e job），然后删除 `.example`。已有 CI 的项目不重写 job，只照模板开头改触发条件与 `paths-ignore`，workflow 文件名改成 `ci.yml`。技术栈未定的部分留注释占位。文件名与模板开头的触发条件（推 main、`feat/step-**`、`fix/**` 时跑，`paths-ignore` 四行）照留：execute、close 与 hotfix 用 `scripts/ci-wait.sh` 等 step 分支上那一轮的结果，它按 `ci.yml` 这个名字与代码指纹（`scripts/ci-code-hash.sh`）找 run；要改 `paths-ignore`，`scripts/ci-code-hash.sh` 里去掉的路径同步改。不用 GitHub Actions 的项目，把这两个脚本换成等价的「等这份代码的 CI 结果」并保持退出码（0 通过、1 没过、2 没找到）。push 时若提示 OAuth token 缺 `workflow` scope，提示用户执行 `gh auth refresh -s workflow` 后重推。
+把 `.github/ci.yml.example` 按技术栈改写为 `.github/workflows/ci.yml`（测试 job + 类型检查 / 构建 job，有 UI 时加 e2e job），然后删除 `.example`。已有 CI 的项目不重写 job，只照模板开头改触发条件与 `paths-ignore`，workflow 文件名改成 `ci.yml`。技术栈未定的部分留注释占位。文件名与模板开头的触发条件（推 main、`feat/step-**`、`fix/**` 时跑，`paths-ignore` 四行）照留：execute、close 与 hotfix 用 `scripts/ci-wait.sh` 等 step 分支上那一轮的结果，它按 `ci.yml` 这个名字与代码指纹（`scripts/ci-code-hash.sh`）找 run；要改 `paths-ignore`，`scripts/ci-code-hash.sh` 里去掉的路径与 `scripts/doc-load.cjs` 的 `isCode` 同步改。不用 GitHub Actions 的项目，把这两个脚本换成等价的「等这份代码的 CI 结果」并保持退出码（0 通过、1 没过、2 没找到）。push 时若提示 OAuth token 缺 `workflow` scope，提示用户执行 `gh auth refresh -s workflow` 后重推。
 
 # 第六步：CLAUDE.md
 

@@ -86,6 +86,8 @@ const CASES = [
   ["plan：mkdir planning 子目录放行", "plan", undefined, b("mkdir -p docs/planning/STEPS"), 0],
   ["close：Bash mv 代码拒绝", "close", undefined, b("mv src/a.ts src/b.ts"), 2],
   ["close：Bash cp 到 planning 放行", "close", undefined, b("cp /tmp/draft.md docs/planning/STEPS/02-ocr.md"), 0],
+  ["close：跑读入量脚本放行", "close", undefined, b("node scripts/doc-load.cjs"), 0],
+  ["close：跑读入量脚本带 base 放行", "close", undefined, b("node scripts/doc-load.cjs main"), 0],
   ["roadmap：Bash 变量路径 fail-open", "roadmap", undefined, b('echo x > "$OUT/file.txt"'), 0],
   ["roadmap：Bash rm 代码拒绝", "roadmap", undefined, b("rm -rf src/old"), 2],
   // ---- PowerShell ----
