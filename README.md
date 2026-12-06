@@ -55,15 +55,19 @@ Claude Code 项目工作流脚手架：启动前用产品、设计稿、技术�
 
 ### 已有项目
 
+只支持按功能分目录的项目；代码按层分目录的（见「域怎么划分」）用 `legacy-by-layer` 分支的旧版，那一版不再更新。
+
 把 `.claude/`、`docs/planning/`、`scripts/ci-wait.sh`、`scripts/ci-code-hash.sh`、`CLAUDE.md` 复制进项目（还没有 CI 的再带上 `.github/ci.yml.example`），跑 `/bootstrap`（会读取现状后实例化文档）。技术栈以现有代码为准，不用跑 `/tech-stack`；`/product` 与 `/design-draft` 按需先跑。已有 `CLAUDE.md` 或 `.claude/settings.json` 时**合并而非覆盖**：把本脚手架的 PreToolUse / PostToolUse / SessionStart 条目并入既有 hooks 数组。已有 CI 的，照 `.github/ci.yml.example` 开头改触发条件（推 main、`feat/step-**`、`fix/**` 时跑，四行 `paths-ignore`），workflow 文件名用 `ci.yml`。`.gitignore` 加上 `.claude/workflow-phase*` 与 `.claude/verify/`。如果设置了 `claudeMdExcludes`，不要排除功能目录下的 CLAUDE.md，否则域笔记不会自动加载。
 
 ### 从旧版升级
+
+按层分目录、域笔记用 `.claude/rules/<feature>.md` 的项目不要升到本版：新版的 skill 与 `planning-docs.md` 不再有这种写法，覆盖后 plan 与 close 不再维护这些文件的 `paths`。这类项目停在 `legacy-by-layer` 分支的版本，之后自行维护。
 
 用新版覆盖 `.claude/hooks/`、`.claude/skills/`、`.claude/rules/planning-docs.md` 与 `CLAUDE.md` 的工作流章节，包括末尾导入 ARCHITECTURE 的一节，并加上新版才有的 `.claude/rules/review-precedents.md`、`scripts/ci-wait.sh`、`scripts/ci-code-hash.sh`（保留项目自己的 rules 与 `settings.local.json`；旧版的「关于本项目」按第 12 条处理；`planning-docs.md` 里项目自己记的报警线例外照留）。升级放在两个 step 之间做，进行中的 step 先按旧版做完并合并。然后开一个新会话，让 Claude 按下面的清单搬家，单独一个 PR：
 
 1. `STEPS/STEP_NN_{discuss,plan,close}.md` 按 step 合并成 `STEPS/NN-<slug>.md`，依次放决议、Plan、实录三节，内容原样搬，不改写
 2. `PROGRESS.md` 的 step 索引变成 OVERVIEW「已完成」表；hotfix log 删除，git log 里有
-3. 每个 `domains/<domain>.md`：删掉契约索引和表索引；决议与行为参考改写成当前状态，去掉删除线和被推翻的原文，放进对应功能目录的 `CLAUDE.md`；按层分目录的项目改写成 `.claude/rules/<feature>.md`，并在 ARCHITECTURE「目录结构」注明；在 ARCHITECTURE「系统地图」为该功能加一行，写目录、技术职责、依赖；在 OVERVIEW「已有功能」为它写两三句产品语言，不写目录
+3. 每个 `domains/<domain>.md`：删掉契约索引和表索引；决议与行为参考改写成当前状态，去掉删除线和被推翻的原文，放进对应功能目录的 `CLAUDE.md`；在 ARCHITECTURE「系统地图」为该功能加一行，写目录、技术职责、依赖；在 OVERVIEW「已有功能」为它写两三句产品语言，不写目录
 4. OVERVIEW：核心概念移到 ARCHITECTURE；路线图变更日志删除；决议台账里未决的进「待决」，已决的写进 ARCHITECTURE 架构规则或域笔记，被推翻的删除；实录里仍未处理的遗留写进目标 step 条目的「前置提示」
 5. ARCHITECTURE 的 ADR 改为「架构规则」：删掉删除线条目，被推翻的只留新结论；目录结构只留顶层与分层惯例；其余写法按第 12 条
 6. 项目已有的各层代码规范 `.claude/rules/<layer>.md` 补上或同步「注释与测试」一节，内容照 bootstrap skill 第四步
@@ -95,7 +99,7 @@ ARCHITECTURE 每个 session 都会加载。目标是去掉 Claude 不是每次�
    |---|---|---|
    | 留下 | 每个 session 都要用，又不能从代码和配置一眼看到 | 按 planning-docs 的格式改写 |
    | 挪走 | 只在改某一层或某几个功能的代码时才用 | 技术栈 → 各层代码规范；只约束几个功能的规则 → 正文合并成一份 `.claude/rules/<规则名>.md`，`paths` 覆盖索引里列出的每个功能，ARCHITECTURE 留索引行，各功能怎么落实可留在各自域笔记；各功能域笔记里与它重复的段落这里不删，留到第 13 条由那里的核对把关；只约束一个功能的 → 该功能的域笔记，不留索引；规则里的实现细节 → 每个功能都要用的进层规范，只和一个功能有关的进该功能域笔记，只和一处代码有关的进代码注释；指向不会自动加载的文件（如设计稿目录）的指路 → 最相关的层规范 |
-   | 删除 | 代码、配置、目录一看就知道的（目录树、字段名、枚举值、域笔记 `paths` 里已有的文件清单）；Step 编号；指向 rule 文件或域笔记的指路（读到相关代码时会自动加载；「改这里要连带看另一个功能」不算指路，按局部规则处理）；Claude 默认就会做的指令（如避免过度设计）；与别处重复的 | 直接删 |
+   | 删除 | 代码、配置、目录一看就知道的（目录树、字段名、枚举值、rule 文件 `paths` 里已有的文件清单）；Step 编号；指向 rule 文件或域笔记的指路（读到相关代码时会自动加载；「改这里要连带看另一个功能」不算指路，按局部规则处理）；Claude 默认就会做的指令（如避免过度设计）；与别处重复的 | 直接删 |
 
 3. 复核「挪走」：约束每个 step 都会写的代码的规则（如状态由谁写入、断点续跑、对外分数口径）留在全局。挪进只覆盖几个文件的 rule 文件后，新写的代码读不到它
 4. 挪走的内容在同一个提交里写进目标文件。目标文件已有的逐句对照，不重复写；两处说法不一致时以代码为准
@@ -245,16 +249,15 @@ Claude 的读取路径分三层，每层都小、都是当前状态、都指向�
 - **功能目录就是域**。新项目按功能分目录、功能内部再分层，写进 ARCHITECTURE「目录结构」；新功能由 plan 在「范围内」指定新目录，你 review 时就能看到边界，close 再把它加进系统地图。
 - **放置规则只有一条**：知识写进包含它涉及的全部代码的最低一级目录。那是某个功能目录，就写进它的 `CLAUDE.md`；涉及多个功能，全局的写进 ARCHITECTURE，能列出只约束哪几个功能的写进 rule 文件、ARCHITECTURE 留一行索引。
 - **只放一层**：沿路每一级都会加载，层数越多读得越多。笔记只放在功能目录，压缩后仍然太长才拆到子目录。
-- **按层分目录的项目**（已有项目或框架强制，如 Rails）没有功能目录可放笔记，改用 path-scoped rule：每个功能一份 `.claude/rules/<feature>.md`，`paths` 列出该功能在各层的文件。hook 不允许 execute 写 rules，所以这类项目由 execute 把知识写进 commit 正文，close 写入文件。`paths` 没列出的文件读写时不加载，所以给已有功能新增的文件由 plan 定稿时加进 `paths`，close 按实际文件核对。
+- **只支持按功能分目录**。代码按层分目录（`models/`、`services/`、`routers/` 各放所有功能）或框架强制按层（如 Rails）的项目没有功能目录可放笔记，本版不支持，bootstrap 读到这种布局会停下。支持按层分的最后一版留在 `legacy-by-layer` 分支，不再更新。
 - **新代码与局部规则**：只约束几个功能的规则也只在读写它 `paths` 里的文件时加载，新功能、已有功能第一次做某类事都不在其中。plan 按 ARCHITECTURE 的索引判断新代码受哪几条约束，写进 Plan，并把新代码所在的文件加进 `paths`、所属功能加进索引；execute 开工前读这几条的正文，close 按实际文件核对。
 
 ```text
-按功能分：域笔记放功能目录           按层分：域笔记用 path-scoped rule
-backend/app/ocr/                     backend/app/models/ocr.py
-  CLAUDE.md                          backend/app/services/ocr.py
-  router.py                          backend/app/routers/ocr.py
-  service.py                         .claude/rules/ocr.md
-  models.py                            paths: backend/app/*/ocr*.py
+backend/app/ocr/        一个功能目录就是一个域
+  CLAUDE.md             域笔记
+  router.py
+  service.py
+  models.py
 ```
 
 ### 信息去处
