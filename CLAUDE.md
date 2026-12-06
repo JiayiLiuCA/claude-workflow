@@ -25,7 +25,7 @@
 | `docs/planning/OVERVIEW.md` | 已有功能、路线图、待决、已完成 | 用户；plan 读本 step 的条目 |
 | `docs/planning/ARCHITECTURE.md` | 概念、约束、目录惯例、系统地图、架构规则 | 每个 session 启动时自动导入，见本文件末尾 |
 | `docs/planning/STEPS/NN-slug.md` | 每 step 一个文件：决议、Plan、实录 | 当前 step 使用，close 后是存档 |
-| 功能目录下的 `CLAUDE.md` | 域笔记：该功能放不进代码的知识。按层分目录的项目改用 `.claude/rules/<feature>.md` | 读到该功能的代码时自动加载 |
+| 功能目录下的 `CLAUDE.md` | 域笔记：该功能放不进代码的知识 | 读到该功能的代码时自动加载 |
 | `.claude/rules/*.md` | 按层的代码规范；只约束几个功能的架构规则 | 读到对应文件时自动加载 |
 | `docs/brief/PRODUCT.md`、`TECH.md` | 项目启动前的产品说明与技术方案 | bootstrap 用一次，之后不读也不更新 |
 | `docs/design-reference/` | 设计稿：样式数值、组件、页面稿与页面对照表 | bootstrap；做界面的 plan / execute 读，execute 新增公用组件时更新组件库 |

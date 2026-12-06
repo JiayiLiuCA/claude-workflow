@@ -13,6 +13,8 @@ argument-hint: "[项目简介或 brief 文件路径]"
 
 先读项目启动前的三份输入（存在的）：`docs/brief/PRODUCT.md`（`/product` 产出）、`docs/design-reference/README.md`（`/design-draft` 产出）、`docs/brief/TECH.md`（`/tech-stack` 产出）。用户另给了简介（brief / PRD / 备忘 / 口头描述）也完整阅读。已有项目先读现有代码结构与 README，以现状为准。
 
+已有项目的代码按层分目录（`models/`、`services/`、`routers/` 各放所有功能，没有功能目录）、或框架惯例强制按层（如 Rails 的 `app/models`、`app/controllers`）时，到这里停下，不实例化：域笔记放在功能目录，本流程只支持按功能分目录的项目。告诉用户两条路：先把代码改成按功能分目录再跑 bootstrap；或改用脚手架仓库 `legacy-by-layer` 分支的旧版（支持按层分，不再更新）。
+
 然后核对以下参数，括号里是在三份输入中的出处。全部取得到就不提问，直接进入第二步。缺失项用 AskUserQuestion 或对话一次性问全，不要挤牙膏式追问；整份输入都没有时，先提示用户可以跑对应的 skill，用户要直接继续就按清单问；已有项目的技术栈以代码为准，没有 TECH.md 不提示 `/tech-stack`。输入之间矛盾（如 TECH 选了纯 Web、PRODUCT 要求离线）时停下问用户，不自己调和。
 
 **产品**
@@ -44,8 +46,7 @@ argument-hint: "[项目简介或 brief 文件路径]"
 **目录结构决定域的边界**，这一步要定清楚，后续 step 不再重新判断：
 
 - 新项目按功能分目录、功能内部再分层，如 `backend/app/ocr/{router,service,models}.py` 与 `frontend/src/features/ocr/`。目录结构用一两句写顶层分层和功能目录内部的惯例，不画目录树，并注明「每个功能目录是一个域，域笔记 CLAUDE.md 放在这里」。
-- 已有项目沿用现有布局。按功能分的同上。按层分的注明「域笔记用 `.claude/rules/<feature>.md`」，规则见 `.claude/rules/planning-docs.md`「按层分目录的项目」。
-- 框架惯例强制按层时（如 Rails 的 `app/models`、`app/controllers`），遵循框架，采用 rule 方式，同样在目录结构里注明。
+- 已有项目沿用现有的功能目录布局，写法同上（按层分的在第一步已经停下）。
 
 **系统地图**只列已经存在的功能，每个一行：目录、技术上负责什么、依赖哪些功能。新项目留空表头，功能由后续 close 逐个加入；已有项目按现状填。规划中的功能只在 OVERVIEW 路线图。
 
