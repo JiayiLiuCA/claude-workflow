@@ -33,11 +33,20 @@
         ]
       },
       {
-        "matcher": "resume|compact",
+        "matcher": "resume",
         "hooks": [
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/announce-phase.js\""
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/announce-phase.js\" compact"
           }
         ]
       }

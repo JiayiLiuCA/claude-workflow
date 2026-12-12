@@ -4,6 +4,7 @@
  *
  *   node announce-phase.js        matcher resume|compact：本会话续接 / 压缩，提示重新调用阶段 skill
  *   node announce-phase.js new    matcher startup|clear：新会话，标记多半属于同一工作树里别的会话
+ *   node announce-phase.js compact  matcher compact：同第一种，另把总会话状态文件里的 merged 归零
  *
  * 标记是整个工作树共用的。execute 主会话把段、审查或收尾交给子会话后，标记是子会话写的；
  * 这时用户在同一工作树里新开会话（或 /clear），若在会话开头清标记，会把子会话的标记删掉，
@@ -21,21 +22,37 @@ const SKILL = { plan: "plan-step", execute: "execute-step", close: "close-step",
 const NAME = { plan: "Plan", execute: "Execute", close: "Close", roadmap: "Roadmap" };
 const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 const isNew = process.argv[2] === "new";
+// 前文刚压缩（settings.json 里 compact 那一条带参数 compact）或刚清空（new）：总会话的 merged 计数从这时重新数
+const fresh = isNew || process.argv[2] === "compact";
 
 // 总会话：先于阶段标记判断，没有标记时也要提示
 let orchestrator = "";
 let retired = [];
+const statePath = path.join(root, ".claude", "advance.json");
+let st = null;
 try {
-  const st = JSON.parse(fs.readFileSync(path.join(root, ".claude", "advance.json"), "utf8"));
+  st = JSON.parse(fs.readFileSync(statePath, "utf8"));
   if (typeof st.orchestrator === "string") orchestrator = st.orchestrator.trim();
   if (Array.isArray(st.retired)) retired = st.retired.filter((v) => typeof v === "string");
 } catch {}
 const me = (process.env.T3CODE_THREAD_ID || "").trim();
 if (orchestrator && me && me === orchestrator) {
+  // merged 是上次压缩以来合并了几个 step，/advance 凭它提醒用户压缩。只在这里归零：skill 每次被重新调用都归零的话，
+  // 隔几小时被唤起一次（resume）就清一次，永远数不到提醒的数
+  let reset = "";
+  if (fresh) {
+    try {
+      if (st.merged) {
+        st.merged = 0;
+        fs.writeFileSync(statePath, JSON.stringify(st, null, 2) + "\n");
+      }
+      reset = "前文刚压缩或清空过，状态文件里的 merged 已归零。";
+    } catch {}
+  }
   console.log(
     `[workflow] 本会话是总会话（.claude/advance.json 里记的会话编号是本会话）。/advance 的指令可能已不在 context 中：` +
       `继续之前先重新调用 /advance，它按状态文件与 git 接上。` +
-      `工作树里有阶段标记（.claude/workflow-phase）的话是 step 会话的：不清它，不照它调用阶段 skill。`
+      `工作树里有阶段标记（.claude/workflow-phase）的话是 step 会话的：不清它，不照它调用阶段 skill。${reset}`
   );
   process.exit(0);
 }

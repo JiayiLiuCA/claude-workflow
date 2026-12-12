@@ -39,7 +39,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 - `orchestrator`：step 的会话回报时往这个编号发
 - `retired`：以前的总会话。SessionStart 的 hook 凭它认出被接替的会话
-- `merged`：上次压缩以来合并了几个 step，提醒用户压缩用
+- `merged`：上次压缩以来合并了几个 step，提醒用户压缩用。本会话压缩或清空前文后由 SessionStart 的 hook 归零，本 skill 只加不清
 - `standing`：用户对排工的长期要求
 - `pending`：用户要的小改动与路线图变更，等两个 step 之间再做
 - `threads`：本会话开出、还没做完的会话。`kind` 是 `plan`、`execute`、`roadmap` 或 `hotfix`（后两种没有 `step`）；`where` 是 `root`（项目文件夹）或 `worktree`（另一份代码副本，只有提前 plan）；`state` 是 `running` 或 `waiting`（在等用户，`for` 写等什么）。做完的一项删掉
@@ -52,7 +52,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 4. `git fetch origin`，照第一步第 1 条取路线图。`origin/main` 上没有 OVERVIEW、或输出里一行「- 状态：」都没有（还是骨架，没跑过 bootstrap）：停下，按 CLAUDE.md 的启动顺序告诉用户下一个该跑的命令。`git check-ignore -q .claude/advance.json` 不成立（项目的 `.gitignore` 没写它，状态文件会让 step 的会话以为工作树不干净）：停下，请用户先用 `/hotfix` 把 `.claude/advance.json` 加进 `.gitignore`
 5. 读 `.claude/advance.json`：
    - 没有：新建，`orchestrator` 写本会话的编号，`merged` 为 0，其余为空
-   - `orchestrator` 是本会话：接着做。本 skill 走到这里是重新调用的（刚压缩、清空过前文或 resume），`merged` 归零
+   - `orchestrator` 是本会话：接着做
    - `orchestrator` 是别的会话，而这一轮是用户在本会话里调用的 `/advance`：接手。把原来的编号加进 `retired`，`orchestrator` 改成本会话的编号，`merged` 归零，`threads` 照留
    - `orchestrator` 是别的会话的其余情形（被 step 会话的消息叫起来、resume / compact 后的续接、用户说了别的话）：本会话已被接替。收到的是 step 会话的消息就原样用 `t3_thread_send` 发给现在的总会话；告诉用户总会话换到了哪个会话（没有它的链接就给编号）；结束本轮，下面各步都不做
 
@@ -144,7 +144,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 ## 压缩
 
-本会话一直开着，context 会越积越多；本会话看不到自己用了多少，由用户来压缩。`merged` 达到 5 之后，每合并一个 step，在第三步的 👉 里提一句：已经连着做完几个 step，建议现在在本会话里 `/compact`。会话编号不变，step 会话的回报照样收得到；压缩后 SessionStart 的 hook 提示重新调用 `/advance`，从状态文件与 git 接上，`merged` 归零。不因为用户没压缩而停下开会话。5 这个数只由用户改。
+本会话一直开着，context 会越积越多；本会话看不到自己用了多少，由用户来压缩。`merged` 达到 5 之后，每合并一个 step，在第三步的 👉 里提一句：已经连着做完几个 step，建议现在在本会话里 `/compact`。会话编号不变，step 会话的回报照样收得到；压缩后 SessionStart 的 hook 把 `merged` 归零，并提示重新调用 `/advance`，从状态文件与 git 接上。不因为用户没压缩而停下开会话。5 这个数只由用户改。
 
 ## 没有 T3 Code 时
 

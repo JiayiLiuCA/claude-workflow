@@ -94,6 +94,18 @@ r = runEnv({ T3CODE_THREAD_ID: "t-1" });
 check("被接替的总会话续接：提示把消息转给现在的总会话，不让它调用阶段 skill", r.out.includes("已被接替") && !r.out.includes("重新调用 /execute-step") && !r.out.includes("重新调用 /advance"));
 r = runEnv({ T3CODE_THREAD_ID: "t-9" });
 check("接替之后：新的总会话被认出来", r.out.includes("重新调用 /advance"));
+// merged 只在总会话压缩或清空前文后归零
+const readMerged = () => JSON.parse(fs.readFileSync(advance, "utf8")).merged;
+fs.writeFileSync(advance, JSON.stringify({ orchestrator: "t-1", merged: 6, threads: [{ step: "12" }] }));
+r = runEnv({ T3CODE_THREAD_ID: "t-1" });
+check("总会话被唤起（resume）：merged 不动", readMerged() === 6 && !r.out.includes("已归零"));
+r = runEnv({ T3CODE_THREAD_ID: "t-2" }, "compact");
+check("别的会话压缩：merged 不动", readMerged() === 6);
+r = runEnv({ T3CODE_THREAD_ID: "t-1" }, "compact");
+check("总会话压缩：merged 归零，别的字段照留", readMerged() === 0 && r.out.includes("已归零") && r.out.includes("重新调用 /advance") && JSON.parse(fs.readFileSync(advance, "utf8")).threads.length === 1);
+fs.writeFileSync(advance, JSON.stringify({ orchestrator: "t-1", merged: 3, threads: [] }));
+r = runEnv({ T3CODE_THREAD_ID: "t-1" }, "new");
+check("总会话清空前文：merged 归零", readMerged() === 0);
 fs.writeFileSync(advance, "{not json");
 r = runEnv({ T3CODE_THREAD_ID: "t-1" });
 check("状态文件坏了：照常按标记播报", r.status === 0 && r.out.includes("重新调用 /execute-step"));
