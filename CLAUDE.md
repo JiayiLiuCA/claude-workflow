@@ -47,13 +47,13 @@
 | `/design-draft` | 按产品说明出 HTML 设计稿到 `docs/design-reference/`：关键页定方向，再铺开其余页面 |
 | `/tech-stack` | 按产品说明与设计稿定技术方案，写 `docs/brief/TECH.md` |
 | `/bootstrap` | 项目启动：读上面三份（缺的补问），实例化文档、rules、CI 与 Step 0 plan（仅一次） |
-| `/plan-step N` | 有需要拍板的先分轮问清、写进决议，再写 step 文件的 Plan 节；含路线图对齐闸门。上一个 step 用户验收通过、还没合并时可以提前 plan（在另一份代码副本里），合并后由 execute 开头定稿 |
+| `/plan-step N` | 先读代码、写完 step 文件的 Plan 节，再把要用户定的事一次问完、写进决议，没有要问的直接定稿、不等确认；路线图写明要先讨论的 step 先问再写。含路线图对齐闸门。上一个 step 用户验收通过、还没合并时可以提前 plan（在另一份代码副本里），合并后由 execute 开头定稿 |
 | `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段依次交给子会话（分了段的 step，每段提交前先做一次测试检查），写完请用户验收，再把审查交给子会话（范围审查与测试检查 → 修 → 代码审查 → 修 → 对这批修改再审一轮 → 修 → 需要时安全审查 → 修；原先要问用户的小事按推荐定、事后列出），有要用户看的等过目，之后 push 跑 CI，通过后把 close 交给子会话。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
 | `/close-step N` | 把本 step 的信息写到消费点，校验路线图，写实录，确认 CI 通过后建 PR 并合并。由 execute 主会话交给子会话，也可手动跑 |
 | `/hotfix <描述>` | 小改动快速通道，判据见 skill |
-| `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a） |
+| `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a）。拆出 step 时问清用户已定的事、明确不做的事、要不要先讨论 |
 
-Execute 的权威输入是 step 文件，不是对话：plan 的 review 结论须回写 step 文件，close 以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续 review plan）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。启动前的三步与 bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI 时工作树也没有标记，这几种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。
+Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，close 以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。启动前的三步与 bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI 时工作树也没有标记，这几种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。
 
 ## 模型与档位
 
