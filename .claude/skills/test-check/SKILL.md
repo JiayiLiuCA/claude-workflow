@@ -21,7 +21,6 @@ background: false
 - step 文件路径
 - 查哪一批改动，以及列出它的命令：整个 step 是一条 diff 命令；一段还没提交的改动是 `git diff HEAD` 加未跟踪的新文件（`git ls-files --others --exclude-standard`）
 - commit 正文（或取它的命令）
-- 「用户验收」（审整个 step 时才有）
 - 这批改动里要特别留意的地方
 
 缺 step 文件路径或改动范围时不猜，回报缺了哪一项后结束。

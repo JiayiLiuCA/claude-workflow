@@ -20,8 +20,9 @@
  *     phase-audit.js 用 git status 兜底。
  *
  * 拦截方式：exit code 2 + stderr（阻止本次工具调用，消息反馈给 Claude）。
- * 只约束 repo 内的路径：repo 外（scratchpad、/tmp、/dev/null）、.claude/workflow-phase 本身与
- * .claude/verify/（截图与实测产物，gitignored，既非文档也非代码；close 收尾时清空）不管；
+ * 只约束 repo 内的路径：repo 外（scratchpad、/tmp、/dev/null）、.claude/workflow-phase 本身、
+ * .claude/verify/（截图与实测产物，gitignored，既非文档也非代码；close 收尾时清空）与
+ * .claude/advance.json（总会话的状态文件，gitignored；总会话与 step 的会话共用工作树，step 的标记不该拦它）不管；
  * 含 $VAR / $(...) / ~ 等无法解析的路径 fail-open，但文本里出现 docs/planning 的一律按 planning 处理。
  */
 const fs = require("fs");
@@ -30,6 +31,7 @@ const path = require("path");
 const DOCS_ONLY = { plan: "Plan", close: "Close", roadmap: "Roadmap" };
 const DOCS_RE = /(^|\/)(docs\/planning|\.claude\/rules)(\/|$)/; // 文档范围：planning 文档 + path-scoped rules
 const VERIFY_RE = /(^|\/)\.claude\/verify(\/|$)/; // 截图与实测产物：各阶段都可写
+const ADVANCE_RE = /(^|\/)\.claude\/advance\.json$/; // 总会话（/advance）的状态文件：各阶段都可写
 const SEP = Symbol("sep"); // 命令分隔哨兵（; | || && 换行）
 const REDIR = /^(\d*|&)>{1,2}\|?$/; // > >> 2> &> >|  → 下一个 token 是写入目标
 const FDDUP = /^(\d*|&)>{1,2}&\d*$/; // 2>&1 >&2      → fd 复制，不是文件
@@ -71,7 +73,7 @@ function classify(rawToken, root) {
   if (!t || t === "-") return "ignore";
   let n = t.replace(/\\/g, "/");
   const lower = n.toLowerCase();
-  if (lower.includes(".claude/workflow-phase") || VERIFY_RE.test(lower)) return "ignore";
+  if (lower.includes(".claude/workflow-phase") || VERIFY_RE.test(lower) || ADVANCE_RE.test(lower)) return "ignore";
   if (DOCS_RE.test(lower)) return "planning";
   if (/[$`~]/.test(n)) return "ignore"; // 变量 / 命令替换 / home 展开：无法确定
   if (process.platform === "win32") {

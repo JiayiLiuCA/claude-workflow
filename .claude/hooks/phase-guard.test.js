@@ -77,6 +77,12 @@ const CASES = [
   ["close：清空截图目录放行", "close", undefined, b("rm -rf .claude/verify/home.png .claude/verify/step-03"), 0],
   ["plan：截图存进截图目录放行", "plan", undefined, j(abs(".claude/verify/home.png")), 0],
   ["close：截图目录旁的 .claude 文件仍拒绝", "close", undefined, b("echo x > .claude/verify.txt"), 2],
+  ["plan：总会话写状态文件放行", "plan", undefined, j(abs(".claude/advance.json")), 0],
+  ["close：Bash 写总会话状态文件放行", "close", undefined, b("printf '{}' > .claude/advance.json"), 0],
+  ["close：.claude 下别的 json 仍拒绝", "close", undefined, j(abs(".claude/settings.json")), 2],
+  // 总会话和 step 的会话共用工作树：它读路线图的那条管道（文本里有 docs/planning）在各阶段的标记下都不该被拦
+  ["execute：总会话读路线图的管道放行", "execute", undefined, b("git show origin/main:docs/planning/OVERVIEW.md | perl -0pe 's/<!--.*?-->//gs' | sed -n '/^## 路线图/,/^## 待决/p' | grep -E '^#{3,4} |^- (状态|依赖|先讨论|待拆)：'"), 0],
+  ["plan：总会话读路线图的管道放行", "plan", undefined, b("git show origin/main:docs/planning/OVERVIEW.md | perl -0pe 's/<!--.*?-->//gs' | sed -n '/^## 路线图/,/^## 待决/p' | grep -E '^#{3,4} |^- (状态|依赖|先讨论|待拆)：'"), 0],
   ["plan：heredoc 正文不当命令解析", "plan", undefined, b("cat <<'EOF' > docs/planning/STEPS/03-export.md\nrm -rf src\necho x > src/a.ts\nEOF"), 0],
   ["plan：Bash 追加写代码拒绝", "plan", undefined, b("echo 'x' >> src/foo.ts"), 2],
   ["plan：Bash tee 写 plan 文档放行", "plan", undefined, b("cat notes.txt | tee docs/planning/STEPS/03-export.md"), 0],

@@ -6,11 +6,11 @@
  * 本 hook 在每次命令执行后用 git status 核对工作树（文档范围 = docs/planning/ + .claude/rules/）：
  *   execute                → 文档范围内不应有任何未提交改动
  *   plan / close / roadmap → 文档范围之外不应有任何未提交改动
- * 域笔记（功能目录下的 CLAUDE.md）各阶段都可写，两个方向都不审计。
+ * 域笔记（功能目录下的 CLAUDE.md）各阶段都可写，两个方向都不审计；总会话的状态文件 .claude/advance.json 同样不审计。
  * 发现越界：stderr 报告 + exit 2（PostToolUse 无法撤销，但消息会反馈给 Claude，要求其立即回滚）。
  * 同一组文件只报告一次（状态存 .claude/workflow-phase.audit，gitignored），
  * 既有未提交改动 / 构建产物不会每次命令都刷屏；文件集变化时再报。
- * 标记不存在 / 不是 git repo / git 失败 → 静默放行。
+ * 标记不存在 / 不是 git repo / git 失败 / 合并停在半路（存在 MERGE_HEAD）→ 静默放行。
  */
 const fs = require("fs");
 const path = require("path");
@@ -28,6 +28,12 @@ try {
   process.exit(0);
 }
 if (phase !== "execute" && !DOCS_ONLY[phase]) process.exit(0);
+
+// 合并停在半路（合入 main 有冲突，等会话照两边的意思合好）：git status 里全是对方带进来的文件，不是越界写入，不审计
+try {
+  execFileSync("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: root, stdio: "ignore" });
+  process.exit(0);
+} catch {}
 
 let out = "";
 try {
@@ -48,7 +54,7 @@ const files = out
     if (p.startsWith('"') && p.endsWith('"')) p = p.slice(1, -1);
     return p.replace(/\\/g, "/");
   })
-  .filter((p) => !p.startsWith(".claude/workflow-phase")); // 标记与审计状态本身不算
+  .filter((p) => !p.startsWith(".claude/workflow-phase") && p !== ".claude/advance.json"); // 标记、审计状态与总会话的状态文件不算
 
 const inPlanning = (p) => p.startsWith("docs/planning/") || p.startsWith(".claude/rules/");
 const isNote = (p) => p.includes("/") && !p.startsWith(".claude/") && path.posix.basename(p).toLowerCase() === "claude.md";

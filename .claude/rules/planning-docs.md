@@ -34,6 +34,8 @@ paths:
 | 页面长什么样：样式数值、组件、页面稿 | `docs/design-reference/`；开工后由 execute 随代码同步组件库与样式数值，不一致时以代码为准 | 做界面的 plan、execute |
 | 全部 milestone 与未完成 step：目标、范围、状态 | OVERVIEW「路线图」 | 用户、plan、roadmap |
 | 给某个后续 step 的提示与遗留问题（前置提示） | 所属 milestone 的前置提示文件 `docs/planning/MILESTONES/MM-<slug>.md` 里该 step 的小节；尚未拆出的写进「整个 milestone」一节 | plan、roadmap |
+| 用户对某个还没做的 step 已经定过的事、它明确不做的事 | 所属 milestone 前置提示文件里该 step 的小节，标「用户定」与日期 | plan（定过的不再问）、roadmap |
+| 某个 step 写 plan 之前要先和用户讨论的事 | OVERVIEW「路线图」里它的条目「先讨论」一行 | plan（先问再写） |
 | 尚未决定的问题；还没验收的行为，写成「待验收」并带预期结果 | OVERVIEW「待决」 | 用户、plan |
 | 已有功能的目录、技术职责、依赖 | ARCHITECTURE「系统地图」 | 每个 session 自动加载 |
 | 涉及多个功能的规则：全局的 | ARCHITECTURE 架构规则「全局」 | 每个 session 自动加载 |
@@ -51,7 +53,7 @@ paths:
 OVERVIEW 写给用户，要一遍读得完：只放用户用来了解现状与做决定的。
 
 - **已有功能**：每个功能一条，两三句：用户现在能做什么、明显的限制。每条 300 字符以内，不写每个按钮、每种状态上的字，那些在代码与测试里。
-- **路线图**：milestone 与未完成的 step 只写目标、范围、依赖、状态。
+- **路线图**：milestone 与未完成的 step 只写目标、范围、依赖、先讨论（有才写）、状态。
 - **待决**：一条一行，新的加在末尾。超过 30 条时 close 不自己删，在总结里列出最前面的 5 条，请用户定每条是删、做还是留。
 - **前置提示**不在 OVERVIEW：每个 milestone 一份 `docs/planning/MILESTONES/MM-<slug>.md`（MM 是补零到两位的 milestone 编号），写给 plan 与 roadmap，技术上写精确。分「整个 milestone」一节（给还没拆出的部分，以及这个 milestone 里每个 step 都要守的）与各个未完成 step 的小节 `## Step N：标题`；第一次有提示时创建。只写还没落实的、现在的结论：step 完成时 close 删它的小节；milestone 完成时删文件，还要留给后面的先挪进下一个 milestone 的文件或「待决」。报警线与压缩办法见「压缩」。
 - **谁改路线图，谁挪提示**（roadmap、plan、close）：拆出 step 时，「整个 milestone」一节里只和它有关的挪进它的小节；合并、拆分或挪到别的 milestone 的 step，小节跟着挪；废弃的 step，仍有用的挪给接手的 step 或「整个 milestone」一节，其余删。
@@ -112,6 +114,6 @@ close 量出 ARCHITECTURE、或本次碰过的域笔记、局部规则文件、�
 ## 修改纪律
 
 - 定点编辑，不整节重写（压缩除外），不建版本后缀文件。
-- plan review 的结论（含口头调整）必须回写 step 文件的 Plan 节：execute 只认文件。
+- plan 时用户的回答（含口头调整）必须回写 step 文件的 Plan 节与「决议」：execute 只认文件。
 - step 文件在 close 追加实录后是存档，不再修改。
 - OVERVIEW 与 PR 正文写给人看，用产品语言。ARCHITECTURE、域笔记、step 文件与 commit 正文写给后续 session 的 Claude，保持技术精确。
