@@ -2,7 +2,7 @@
 name: plan-step
 description: Plan 阶段：为 Step N 在 step 文件（docs/planning/STEPS/NN-slug.md）写 Plan 节。先读代码、写完整份 Plan，再把要用户定的事一次问完、写进「决议」节；路线图写明要先讨论的 step 才先问再写。没有要问的直接定稿，不等用户确认。本阶段不写代码。含路线图对齐闸门。
 when_to_use: 用户输入 "plan step N"（可附特殊关注点或要先问清的议题）或 /plan-step N 时执行。每个 step 都从这里开始。
-argument-hint: "N [特殊关注点]"
+argument-hint: "N [定稿 | 修订 <改法>] [特殊关注点]"
 arguments: [step]
 ---
 
@@ -12,7 +12,7 @@ arguments: [step]
 
 **参数**：N = `$step`（为空或不是 step 编号则从触发语取。编号是数字，中途插入的 step 带小写字母后缀，如 `10a`；`{NN}` 是补零到两位的编号，字母照留，如 `03`、`10a`）；`$ARGUMENTS` 去掉 N 后为本 step 的特殊关注点，点名要先问清的议题在第三步优先问。
 **续接**（resume / compact 后或新会话接着做时重新调用）：先看 `git status`、`git log --oneline -5` 与 step 文件判断做到哪一步，跳过已完成的，不重复建分支或 commit：已有决议、还没有 Plan 节的，是第三步先问的那几题问到一半，对照决议接着问，问完写 Plan；已有 Plan 节、「待确认」里还有没回答的问题的，从第七步接着问。最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾的：提前 plan 的问题都已答完、只差定稿，从第七步「定稿」接着做。
-**被 execute 主会话交出**（task 为 `plan step {N} 定稿`）：只做第七步的「定稿」。要问用户的写成最后一条消息后结束本轮，不用 AskUserQuestion、不 commit、不清阶段标记，由主会话转给用户；第七步末尾的提示不写。
+**被 execute 主会话交出**：task 为 `plan step {N} 定稿` 时只做第七步的「定稿」；task 为 `plan step {N} 修订 <改法>` 时只做末尾的「修订」一节。要问用户的写成最后一条消息后结束本轮，不用 AskUserQuestion、不 commit、不清阶段标记，由主会话转给用户；第七步末尾的提示不写。
 
 # 第零步：分支与阶段标记
 
@@ -176,3 +176,14 @@ close 的清单，没有写「无」：系统地图的变化（新功能、依�
 8. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
 9. 当前工作树是另开的代码副本（`git rev-parse --path-format=absolute --git-dir` 与 `git rev-parse --path-format=absolute --git-common-dir` 不同）：`git switch --detach` 让出分支，execute 在原来的项目文件夹里切过去
 10. 提示下一步：`/execute-step {N}`（大 step 建议新会话；在另开的代码副本里做的 plan，到原来的项目文件夹里开）
+
+# 修订
+
+execute 写代码途中照 Plan 做不下去（大偏离）、用户选定改法之后，由 execute 主会话交出（task 为 `plan step {N} 修订 <用户选定的改法>`）。在 step 分支上做，不建分支、不动路线图条目的状态。
+
+1. 确认当前在 `feat/step-{NN}-*` 分支上、`git status` 干净（没提交的代码已由写代码的那一段暂存进 stash），写入阶段标记（同第零步第 3 条）
+2. 读 step 文件、本分支的 commit 正文（`git log --no-merges --format='%h %s%n%b' origin/main..HEAD`）与偏离点涉及的代码，弄清照原 Plan 为什么做不下去
+3. 照用户选定的改法就地修改 Plan 节。用户的决定写进「决议」：写明用户定、原来的方案、为什么换。改法里还有要用户定、task 里又没说的事：写成最后一条消息问，不自己定；范围比路线图条目大了的同样问
+4. 做第四步的路线图对齐与第五步的「写完核对」
+5. commit `Step {N} Plan: 修订（<一句话改了什么>）`，正文写原来的方案、为什么做不下去、换成什么。清除阶段标记
+6. 最后一条消息：第一行固定 `✅ 修订完：<一句话改了什么>`，之后写已写的代码哪些还能用（stash 里的与已提交的各段）

@@ -90,6 +90,25 @@ git("checkout", "--", "src/ocr/CLAUDE.md");
 setMarker(null);
 write("docs/planning/OVERVIEW.md", "# overview\nchanged again\n");
 check("无标记：放行", 0, run());
+git("checkout", "--", "docs/planning/OVERVIEW.md");
+
+// 合并停在半路：对方带进来的文件不算越界
+git("checkout", "-q", "-b", "other");
+write("src/a.ts", "export const a = 100;\n");
+write("src/b-from-other.ts", "export const b = 1;\n");
+git("add", "-A");
+git("commit", "-q", "-m", "对方的改动");
+git("checkout", "-q", "-");
+write("src/a.ts", "export const a = 200;\n");
+git("commit", "-q", "-am", "这边的改动");
+try {
+  git("merge", "other");
+} catch {}
+setMarker("plan");
+check("plan：合并停在半路（有 MERGE_HEAD）→ 不审计", 0, run());
+git("merge", "--abort");
+check("plan：合并撤掉后照常放行", 0, run());
+setMarker(null);
 
 fs.rmSync(root, { recursive: true, force: true });
 console.log(failed ? `\n${failed} 个用例失败（共 ${total}）` : `\n全部通过（${total} 用例）`);

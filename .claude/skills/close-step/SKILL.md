@@ -15,7 +15,7 @@ arguments: [step]
 # 第零步：阶段标记与同步
 
 1. 用 Bash 执行 `printf 'close' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
-2. `git fetch origin` 后 `git merge origin/main`，有冲突停下，列出冲突文件；`git push -u origin HEAD`（合入带进了代码时，CI 在写文档期间跑）。无 origin 时跳过本条，下文的 `origin/main` 换成本地 `main`
+2. `git fetch origin` 后 `git merge origin/main`。冲突只在文档上的照两边的意思合好后 `git commit`（别人的条目照留，本 step 的照本分支）；碰到代码的停下，列出冲突文件：收尾不改代码，由 execute 主会话合好后叫回来。然后 `git push -u origin HEAD`（合入带进了代码时，CI 在写文档期间跑）。无 origin 时跳过本条，下文的 `origin/main` 换成本地 `main`
 
 # 第一步：收集输入
 

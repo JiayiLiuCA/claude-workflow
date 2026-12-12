@@ -10,7 +10,7 @@
  * 发现越界：stderr 报告 + exit 2（PostToolUse 无法撤销，但消息会反馈给 Claude，要求其立即回滚）。
  * 同一组文件只报告一次（状态存 .claude/workflow-phase.audit，gitignored），
  * 既有未提交改动 / 构建产物不会每次命令都刷屏；文件集变化时再报。
- * 标记不存在 / 不是 git repo / git 失败 → 静默放行。
+ * 标记不存在 / 不是 git repo / git 失败 / 合并停在半路（存在 MERGE_HEAD）→ 静默放行。
  */
 const fs = require("fs");
 const path = require("path");
@@ -28,6 +28,12 @@ try {
   process.exit(0);
 }
 if (phase !== "execute" && !DOCS_ONLY[phase]) process.exit(0);
+
+// 合并停在半路（合入 main 有冲突，等会话照两边的意思合好）：git status 里全是对方带进来的文件，不是越界写入，不审计
+try {
+  execFileSync("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"], { cwd: root, stdio: "ignore" });
+  process.exit(0);
+} catch {}
 
 let out = "";
 try {
