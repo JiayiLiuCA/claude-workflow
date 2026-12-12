@@ -86,7 +86,7 @@ arguments: [step, segment]
 ## 第零步：进度
 
 1. **分支**：不在 `feat/step-{NN}-*` 上时（提前 plan 的 step，plan 是在另开的代码副本里做的），`git fetch origin` 后满足下面几条就 `git switch` 过去，否则停下告诉用户：该分支在本地存在、没有检出在别的工作树里（`git worktree list`）、`git status` 干净、当前分支是 main 或已合入 origin/main（`git merge-base --is-ancestor HEAD origin/main`）
-2. **提前 plan 的定稿**：最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾时，plan 还差定稿。origin/main 的路线图里 Step {N} 前面还有条目（上一个 step 还没合并）：停下，告诉用户合并后再跑。否则同第一步第 1、2 条交出，`task` 写 `plan step {N} 定稿`；子会话结束后有不带「（待定稿）」的 `Step {N} Plan:` commit、`git status` 干净即做完，否则同第一步第 3 条处理
+2. **提前 plan 的定稿**：最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾时，plan 还差定稿。origin/main 的路线图里 Step {N} 前面还有条目（上一个 step 还没合并）：停下，告诉用户合并后再跑。否则同第一步第 1、2 条交出，`task` 写 `plan step {N} 定稿`，模型与档位用表里 plan 那一行；子会话结束后有不带「（待定稿）」的 `Step {N} Plan:` commit、`git status` 干净即做完，否则同第一步第 3 条处理
 3. `git stash list` 里有本 step 大偏离时暂存的代码，问用户取回还是丢弃。丢弃的 `git stash drop`；取回的不在本会话里取（交出前工作树要干净）：交出接着做的那一段时，在 `task` 的补充说明里写明 stash 名，由那一段取回
 4. step 文件完整阅读（决议 + Plan）。段取自 Plan「执行分段」，没有该小节时只有 P1
 5. `.claude/workflow-phase` 是 `close`、或已交出过收尾而它还没结束的：直接做第六步第 2 条。否则 `git log --format='%h %s' <base>..HEAD` 定位进度：标题带（P{k}）的段已做完，有 `Step {N} Execute: 验收通过` 的验收已做完（从第四步第 2 条接着做；审查已交出而还没结束的接着等它），有 `review fixes（代码审查）` 的审查已做完，`gh pr view --json url` 查得到 PR 的收尾已做完；从第一件没做完的事接着做，审查做完之后的从第五步接着做
@@ -97,7 +97,7 @@ arguments: [step, segment]
 一次只交一段，上一段做完再交下一段。
 
 1. **交出前**确认没有别的会话在写这个工作树：上一个子会话已结束（拿不准时用 `task_status` 查，查不了就问用户，不交出），`git status` 干净
-2. **交出**：用 T3 Code 的 `delegate_task`，`task` 写 `execute step {N} P{k}`，后面只接 git 与 step 文件里没有的补充说明；不设 `isolation`、模型与选项。段不用 Agent 工具。会话里没有 `delegate_task`：请用户新开会话跑同一句 `task`，跑完回本会话说一声，再按第 3 条判断
+2. **交出**：用 T3 Code 的 `delegate_task`，`task` 写 `execute step {N} P{k}`，后面只接 git 与 step 文件里没有的补充说明；不设 `isolation`，模型与档位照 CLAUDE.md「模型与档位」表里这个阶段的一行，写进 `target`（`model` 与 `options` 里的 `effort`）。段不用 Agent 工具。会话里没有 `delegate_task`：请用户新开会话跑同一句 `task`，跑完回本会话说一声，再按第 3 条判断
 3. **子会话结束后按 git 判断结果**，不按它的消息：
    - `git log` 有这一段的 commit 且 `git status` 干净：做完，交下一段
    - 否则读它的最后一条消息（`task_status` 的 `summary`；`workState` 不是 `result_available` 就是还在跑，继续等），分三种：
@@ -127,7 +127,7 @@ arguments: [step, segment]
 用户说「功能可以了」之后：
 
 1. commit `Step {N} Execute: 验收通过`（`--allow-empty`），正文四段：偏离、临场决策、遗留写「无」，验收写用户验收的结论（看过并认可的、要求改的各对应哪个 commit）。下一个 step 的 plan 凭这个 commit 判断可以提前开始
-2. 交出审查，交出前的确认同第一步第 1 条，并清除阶段标记（`rm -f`，同上）。`delegate_task` 的 `task` 第一行写 `execute step {N} review <档位>`：档位取用户说的 `low` 到 `max`，没说用 `xhigh`；用户要 `ultra`：告知它只能由用户自己运行，仍用 `xhigh`。第二行写 `本任务按 skill 交出两个子会话做范围审查与测试检查`：子会话默认不再交出子会话，这一行是授权。后面接「用户验收」：用户验收时看过并认可的、要求改的（各对应哪个 commit）、第二步逐条列给用户看过的 `[过目]` 条目；只报了条数的不写
+2. 交出审查，交出前的确认同第一步第 1 条，并清除阶段标记（`rm -f`，同上）。模型与档位用表里审查那一行。`delegate_task` 的 `task` 第一行写 `execute step {N} review <档位>`：档位取用户说的 `low` 到 `max`，没说用 `xhigh`；用户要 `ultra`：告知它只能由用户自己运行，仍用 `xhigh`。第二行写 `本任务按 skill 交出两个子会话做范围审查与测试检查`：子会话默认不再交出子会话，这一行是授权。后面接「用户验收」：用户验收时看过并认可的、要求改的（各对应哪个 commit）、第二步逐条列给用户看过的 `[过目]` 条目；只报了条数的不写
 3. 交出后告诉用户：审查在后台跑，这时可以提前做下一个 step 的 plan，要在另一份代码副本里开新会话（要你代开就用 T3 Code 从 origin/main 开一个 worktree 新线程，任务写 `/plan-step <下一个 step 的编号>`）
 4. 子会话结束后按 git 判断：`review fixes（范围与测试）` 与 `review fixes（代码审查）` 两个 commit 都在、`git status` 干净，做完；否则按第一步第 3 条处理
 
@@ -142,7 +142,7 @@ arguments: [step, segment]
 
 ## 第六步：交出收尾
 
-1. 同第一步第 1、2 条交出，`task` 只写两行：`close step {N}` 与 `本任务按 skill 在压缩文档后派只读 subagent 核对`。没有 `delegate_task` 时用户跑完后按下一条判断
+1. 同第一步第 1、2 条交出，模型与档位用表里收尾那一行，`task` 只写两行：`close step {N}` 与 `本任务按 skill 在压缩文档后派只读 subagent 核对`。没有 `delegate_task` 时用户跑完后按下一条判断
 2. 子会话结束后看 `gh pr view --json url,state`：`state` 是 `MERGED` 即做完；PR 开着、它的最后一条消息写的是没有自动合并的许可，也算做完，汇报里写明 PR 等用户合并。其余读它的最后一条消息：报 CI 没过、没找到或超时的（没过多半是它合入 main 时带进了代码），按第五步第 3 条处理，通过后用 `t3_thread_send` 让它接着做；其余停下的（合入 main 有冲突、路线图涉及取舍、execute 的 commit 不齐、合并被拒），同第一步第 3 条转给用户并把答复发回
 3. 把它最后一条消息的总结转给用户，附 PR 链接（无 origin 时没有）
 
@@ -223,7 +223,7 @@ step 文件（决议 + Plan）与整个 step 的 commit 正文。「用户验收
 
 各交给一个 T3 Code 的子会话，两个同时跑，审的都是整个 step；怎么审与报告格式在 `scope-review`、`test-check` 两个 skill 里。不用 Agent 工具派 subagent：T3 Code 不跟踪后台的 subagent，等它的时候结束本轮会被当成做完了。会话里没有 `delegate_task`：在同一条消息里直接调用这两个 skill（它们一个接一个跑，调用等它返回才结束），再从第 4 条接着做。
 
-1. **交出**：先调用一次 `orchestrator_capabilities`（T3 Code 要求在第一次 `delegate_task` 之前，结果不用处理），下一条消息里同时调用两次 `delegate_task`，不设 `isolation`、模型与选项。两个 `task` 各写三样：
+1. **交出**：先调用一次 `orchestrator_capabilities`（T3 Code 要求在第一次 `delegate_task` 之前，结果不用处理），下一条消息里同时调用两次 `delegate_task`，不设 `isolation`、模型与选项（跟着审查会话自己的走）。两个 `task` 各写三样：
    - 调用哪个 skill
    - 参数：step 文件路径；改动范围，即上面的 diff 命令；commit 正文的命令；「用户验收」；这个 step 要特别留意的地方（读 step 文件与 commit 正文时看到的，如改过的叫法、Plan 里容易漏的句子，没有就写无）
    - 三句要求：只读，不改文件、不 commit、不写阶段标记、不交出子会话；工作树里的阶段标记是交出它的审查会话的，会话开头或续接时关于阶段标记、重新调用阶段 skill 的提示都不用管，也不用问；skill 返回的报告原样作为最后一条消息，不删改、不概括

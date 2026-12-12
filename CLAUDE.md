@@ -55,6 +55,20 @@
 
 Execute 的权威输入是 step 文件，不是对话：plan 的 review 结论须回写 step 文件，close 以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续 review plan）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。启动前的三步与 bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI 时工作树也没有标记，这几种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。
 
+## 模型与档位
+
+各阶段用哪个模型、哪一档 effort。交出子会话的一方照这张表指定，用户自己开会话时也照它选。这张表只由用户改。
+
+| 阶段 | 模型 | 档位 |
+|---|---|---|
+| plan（含定稿） | Claude Fable 5.2（`claude-fable-5-2`） | `xhigh` |
+| execute 主会话（含验收时的修改） | Claude Opus 5.5（`claude-opus-5-5`） | `high` |
+| 写代码的各段 | Claude Opus 5.5 | `high` |
+| 审查 | Claude Opus 5.5 | `xhigh` |
+| 收尾 | Claude Opus 5.5 | `high` |
+
+`/code-review` 的档位是那个命令自己的参数，默认 `xhigh`，见 execute-step，和这张表是两回事。写代码降到 `high` 之后，拿审查查出的条数、CI 失败的次数、验收时用户要求改的次数和以前比；变差了先把写代码调回 `xhigh`。
+
 ## 阶段纪律（hooks 强制）
 
 阶段 skill 把阶段名写入 `.claude/workflow-phase`。Plan / Close / Roadmap 只允许写 `docs/planning/` 与 `.claude/rules/`；Execute 禁止写这两处。功能目录下的 CLAUDE.md 域笔记各阶段都可写。**被 hook 拦下即越界，不要换写法（`python -c`、`node -e` 等）绕过。** 新会话开头不清标记：同一工作树里可能有别的会话（如 execute 交出的子会话）正在用它，要并行做别的事在另一份代码副本（git worktree）里开会话；确认是已结束会话留下的残留、又误拦时才手动 `rm .claude/workflow-phase`。
