@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 开发机用：等 HEAD 这份代码在当前分支上那一轮 CI 的结果。execute 主会话 push 后、close 建 PR 前、hotfix 改到代码推上去后调用（见三个 skill）。
+# 开发机用：等 HEAD 这份代码在当前分支上那一轮 CI 的结果。execute 主会话 push 后与收尾建 PR 前、hotfix 改到代码推上去后调用（见两个 skill）。
 # 前提：有 origin、装了 gh 并已登录、CI 的 workflow 文件名是 ci.yml、它在推 step 分支与 main 时触发。
 # 按代码指纹（scripts/ci-code-hash.sh）找 run，不按 HEAD 的 sha：只改文档的 commit 不触发 CI，它的指纹与测过的那个 commit 相同。
 # 退出码：0 通过，或非 main 分支上相对 origin/main 没有会触发 CI 的改动；1 没过，打印 run 地址与失败日志末尾；2 两分钟内没找到 run（多半是没 push），或 gh 取 run 列表失败。

@@ -74,7 +74,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
    - **已合并**：路线图里已经没有它，`git log -1 --format=%h --grep='^Step {N} Close:' origin/main` 有输出
 3. `threads` 里每一项对上第 2 条，用 `t3_thread_read`（`limit` 1）看它最后一条消息。做完的删掉这一项：
    - plan 会话：step 的 plan 是已定稿或待定稿，它也回报过（刚 commit 还没回报的，它还要清标记、让出分支，等它回报）
-   - execute 会话：step 已合并
+   - execute 会话：step 已合并，它也回报过（刚合并还没回报的，它可能还在等压缩文档的子会话，等它回报）
    - execute 会话回报了「已回滚」（验收时用户不收，本地已经没有 `feat/step-{NN}-*` 分支）：删掉这一项，`standing` 记一条「Step {N} 已回滚，等用户说怎么重做」；`threads` 里下一个 step 的 plan 会话也删掉（它的 plan 是照被回滚的代码写的，作废了），告诉用户
    - `roadmap` 与 `hotfix` 会话：回报过「做完了」或「没做成」；没做成的把原因告诉用户
    - 会话读不到了（被用户删了）：删掉这一项，告诉用户；它的 step 照 git 的状态接着排

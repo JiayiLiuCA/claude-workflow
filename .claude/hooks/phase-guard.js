@@ -3,11 +3,13 @@
  * phase-guard.js — PreToolUse hook：按当前工作流阶段限制文件写入范围。
  *
  * 阶段标记：.claude/workflow-phase（由各阶段 skill 通过 Bash 写入/清除）
- *   plan / close / roadmap → 只允许写文档：docs/planning/ 与 .claude/rules/
- *   execute                → 禁止写文档
- *   标记不存在             → 不限制
+ *   plan / roadmap / compress → 只允许写文档：docs/planning/ 与 .claude/rules/
+ *   execute                   → 不许写它被对照着审的那几样：step 文件、OVERVIEW、前置提示文件
+ *                               （docs/planning/ 下除 ARCHITECTURE.md 之外的）与审查判例 .claude/rules/review-precedents.md；
+ *                               随代码改的知识文档可写：ARCHITECTURE.md 与 .claude/rules/ 下其余文件
+ *   标记不存在                → 不限制（execute 主会话收尾时记路线图与前置提示就在没有标记时做）
  * 域笔记（功能目录下的 CLAUDE.md，根目录与 .claude/ 下的除外）各阶段都可写：
- *   execute 随代码更新，plan / close 发现过期就地修正。
+ *   execute 随代码更新，plan / 压缩文档时发现过期就地修正。
  *
  * 覆盖的工具：
  *   - Write / Edit / MultiEdit / NotebookEdit：按 file_path / notebook_path 判断
@@ -21,15 +23,21 @@
  *
  * 拦截方式：exit code 2 + stderr（阻止本次工具调用，消息反馈给 Claude）。
  * 只约束 repo 内的路径：repo 外（scratchpad、/tmp、/dev/null）、.claude/workflow-phase 本身、
- * .claude/verify/（截图与实测产物，gitignored，既非文档也非代码；close 收尾时清空）与
+ * .claude/verify/（截图与实测产物，gitignored，既非文档也非代码；execute 收尾时清空）与
  * .claude/advance.json（总会话的状态文件，gitignored；总会话与 step 的会话共用工作树，step 的标记不该拦它）不管；
- * 含 $VAR / $(...) / ~ 等无法解析的路径 fail-open，但文本里出现 docs/planning 的一律按 planning 处理。
+ * 含 $VAR / $(...) / ~ 等无法解析的路径 fail-open，但文本里出现 docs/planning 或 .claude/rules 的一律按文档处理。
  */
 const fs = require("fs");
 const path = require("path");
 
-const DOCS_ONLY = { plan: "Plan", close: "Close", roadmap: "Roadmap" };
+const DOCS_ONLY = { plan: "Plan", roadmap: "Roadmap", compress: "压缩文档" };
 const DOCS_RE = /(^|\/)(docs\/planning|\.claude\/rules)(\/|$)/; // 文档范围：planning 文档 + path-scoped rules
+// 文档范围里 execute 也可写的两样：ARCHITECTURE.md，与 .claude/rules/ 下除审查判例之外的文件
+const ARCH_RE = /(^|\/)docs\/planning\/architecture\.md$/;
+const RULES_RE = /(^|\/)\.claude\/rules(\/|$)/;
+const PRECEDENTS_RE = /(^|\/)\.claude\/rules\/review-precedents\.md$/;
+/** 文档范围内的路径（已转小写）再分两种："knowledge" execute 可写；"planning" execute 不可写 */
+const docKind = (lower) => (ARCH_RE.test(lower) || (RULES_RE.test(lower) && !PRECEDENTS_RE.test(lower)) ? "knowledge" : "planning");
 const VERIFY_RE = /(^|\/)\.claude\/verify(\/|$)/; // 截图与实测产物：各阶段都可写
 const ADVANCE_RE = /(^|\/)\.claude\/advance\.json$/; // 总会话（/advance）的状态文件：各阶段都可写
 const SEP = Symbol("sep"); // 命令分隔哨兵（; | || && 换行）
@@ -67,14 +75,14 @@ const unq = (t) => String(t).trim().replace(/^(["'])([\s\S]*)\1$/, "$2");
 /** 域笔记：repo 内子目录下的 CLAUDE.md；根目录与 .claude/ 下的是项目指令，不算 */
 const isNote = (rel) => rel.includes("/") && !rel.startsWith(".claude/") && path.posix.basename(rel) === "claude.md";
 
-/** 路径分类："planning" | "note" | "code" | "ignore"（repo 外 / 标记文件 / 截图目录 / 无法判断） */
+/** 路径分类："planning" | "knowledge" | "note" | "code" | "ignore"（repo 外 / 标记文件 / 截图目录 / 无法判断） */
 function classify(rawToken, root) {
   const t = unq(rawToken);
   if (!t || t === "-") return "ignore";
   let n = t.replace(/\\/g, "/");
   const lower = n.toLowerCase();
   if (lower.includes(".claude/workflow-phase") || VERIFY_RE.test(lower) || ADVANCE_RE.test(lower)) return "ignore";
-  if (DOCS_RE.test(lower)) return "planning";
+  if (DOCS_RE.test(lower)) return docKind(lower);
   if (/[$`~]/.test(n)) return "ignore"; // 变量 / 命令替换 / home 展开：无法确定
   if (process.platform === "win32") {
     // MSYS 的 /dev/null、/tmp 是虚拟路径，resolve 会误落到盘符根下；POSIX 上靠下面的 repo 前缀判断即可，
@@ -87,16 +95,16 @@ function classify(rawToken, root) {
   const rootN = path.resolve(root).replace(/\\/g, "/").toLowerCase().replace(/\/+$/, "") + "/";
   if (!resolved.startsWith(rootN)) return "ignore";
   const rel = resolved.slice(rootN.length);
-  if (DOCS_RE.test(rel)) return "planning";
+  if (DOCS_RE.test(rel)) return docKind(rel);
   return isNote(rel) ? "note" : "code";
 }
 
 function judge(phase, kind, target) {
   if (phase === "execute" && kind === "planning") {
-    return `[phase-guard] 当前处于 Execute 阶段，禁止修改 docs/planning/ 与 .claude/rules/ 下的文档（目标：${target}）。这些文档由 Plan / Close 阶段更新：要写进去的知识记进 commit 正文「临场决策」，由 close 写入；功能目录下的 CLAUDE.md 域笔记不受此限。`;
+    return `[phase-guard] 当前处于 Execute 阶段，禁止修改 step 文件、OVERVIEW、前置提示文件（docs/planning/ 下除 ARCHITECTURE.md 之外的文件）与审查判例 .claude/rules/review-precedents.md（目标：${target}）。Plan 要改的按「大偏离」；留给后面 step 的事写进 commit 正文「遗留」，由主会话收尾时记。.claude/rules/ 下的规范与局部规则、ARCHITECTURE.md 与功能目录下的 CLAUDE.md 域笔记不受此限。`;
   }
   if (DOCS_ONLY[phase] && kind === "code") {
-    const hint = phase === "close" ? "代码注释里还没有的「为什么」先写进该功能的域笔记。" : "";
+    const hint = phase === "compress" ? "代码注释里还没有的「为什么」先留在该功能的域笔记。" : "";
     return `[phase-guard] 当前处于 ${DOCS_ONLY[phase]} 阶段，只允许修改 docs/planning/、.claude/rules/ 下的文档与功能目录下的 CLAUDE.md 域笔记，不允许改动代码或其他文件（目标：${target}）。${hint}`;
   }
   return null;

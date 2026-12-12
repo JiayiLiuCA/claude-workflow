@@ -54,9 +54,13 @@ check("续接：提示重新调用阶段 skill", r.out.includes("重新调用 /e
 check("续接：保留标记", fs.readFileSync(marker, "utf8") === "execute");
 check("续接 execute：等审查子会话的主会话也对得上号", r.out.includes("某一段或审查"));
 
+setMarker("compress");
+r = run();
+check("续接 compress：等压缩文档的 execute 主会话不调用 /compress-docs", r.out.includes("不调用 /compress-docs") && r.out.includes("重新调用 /execute-step"));
+
 setMarker("close");
 r = run();
-check("续接 close：等收尾的 execute 主会话不调用 /close-step", r.out.includes("不调用 /close-step"));
+check("旧版的 close 标记：不输出", r.status === 0 && r.out === "");
 
 setMarker("plan");
 r = run();

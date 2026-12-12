@@ -49,7 +49,7 @@ argument-hint: "[项目简介或 brief 文件路径]"
 - 新项目按功能分目录、功能内部再分层，如 `backend/app/ocr/{router,service,models}.py` 与 `frontend/src/features/ocr/`。目录结构用一两句写顶层分层和功能目录内部的惯例，不画目录树，并注明「每个功能目录是一个域，域笔记 CLAUDE.md 放在这里」。
 - 已有项目沿用现有的功能目录布局，写法同上（按层分的在第一步已经停下）。
 
-**系统地图**只列已经存在的功能，每个一行：目录、技术上负责什么、依赖哪些功能。新项目留空表头，功能由后续 close 逐个加入；已有项目按现状填。规划中的功能只在 OVERVIEW 路线图。
+**系统地图**只列已经存在的功能，每个一行：目录、技术上负责什么、依赖哪些功能。新项目留空表头，功能由后续各 step 的 execute 随代码逐个加入；已有项目按现状填。规划中的功能只在 OVERVIEW 路线图。
 
 brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/planning/`**：ARCHITECTURE 概述写一两句定位，功能拆进路线图，技术选型写进第四步的代码规范，不做什么写进 OVERVIEW「不做」，原文件留在原处，链接放在 OVERVIEW 开头的定位句后（ARCHITECTURE 每个 session 都加载，不放会过时的原文链接）。原文几个 step 后必然过时，之后的需求变化走路线图与待决。
 
@@ -67,7 +67,7 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 
 按技术栈分层写 `.claude/rules/<layer>.md`（如 `backend.md`、`frontend.md`），frontmatter **必须带 `paths`**（如 `backend/**`），否则每个会话都会加载。`paths` 写全这一层的文件，含它的测试与 e2e 用例（「注释与测试」靠它读到），又只写这一层的：前后端文件在同一个功能目录里时按文件类别写（如 `src/features/*/server/**`、`**/*.tsx`），不写整个功能目录，否则改一层的文件会把另一层的规范也读进来。`<layer>.md` 只写改这一层任何文件都要用的，按技术栈惯例简洁地写：该层的技术选型（语言与版本、框架、主要库、数据库）与类型要求、错误处理模式、日志约定、命名约定（文件 / 类 / 函数 / DB 表 / API 路由）、测试约定（框架、目录、跑法；有 UI 的层写明 e2e 框架、怎么起 app、截图存 `.claude/verify/`）。
 
-只在改某一类文件时才用的内容不写进 `<layer>.md`，另写一份 `.claude/rules/<layer>-<主题>.md`：判据与不拆的三节见 `.claude/rules/planning-docs.md`「信息去处」代码约定那一行，报警线见它的「压缩」。此时没有这类内容就不建，之后 close 往代码规范加条目时按同一判据放。
+只在改某一类文件时才用的内容不写进 `<layer>.md`，另写一份 `.claude/rules/<layer>-<主题>.md`：判据与不拆的三节见 `.claude/rules/planning-docs.md`「信息去处」代码约定那一行，报警线见它的「压缩」。此时没有这类内容就不建，之后 execute 往代码规范加条目时按同一判据放。
 
 代码只有 Claude 读，写法按「让下一个 session 少走几轮、少犯错」来定。每层的 `<layer>.md` 都必须有「注释与测试」一节（拆出的 `<layer>-<主题>.md` 不重复写），按下面的内容写，示例换成该层的语法：
 
@@ -99,7 +99,7 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 
 # 第五步：CI
 
-把 `.github/ci.yml.example` 按技术栈改写为 `.github/workflows/ci.yml`（测试 job + 类型检查 / 构建 job，有 UI 时加 e2e job），然后删除 `.example`。已有 CI 的项目不重写 job，只照模板开头改触发条件与 `paths-ignore`，workflow 文件名改成 `ci.yml`。技术栈未定的部分留注释占位。文件名与模板开头的触发条件（推 main、`feat/step-**`、`fix/**` 时跑，`paths-ignore` 四行）照留：execute、close 与 hotfix 用 `scripts/ci-wait.sh` 等 step 分支上那一轮的结果，它按 `ci.yml` 这个名字与代码指纹（`scripts/ci-code-hash.sh`）找 run；要改 `paths-ignore`，`scripts/ci-code-hash.sh` 里去掉的路径与 `scripts/doc-load.cjs` 的 `isCode` 同步改。不用 GitHub Actions 的项目，把这两个脚本换成等价的「等这份代码的 CI 结果」并保持退出码（0 通过、1 没过、2 没找到）。push 时若提示 OAuth token 缺 `workflow` scope，提示用户执行 `gh auth refresh -s workflow` 后重推。
+把 `.github/ci.yml.example` 按技术栈改写为 `.github/workflows/ci.yml`（测试 job + 类型检查 / 构建 job，有 UI 时加 e2e job），然后删除 `.example`。已有 CI 的项目不重写 job，只照模板开头改触发条件与 `paths-ignore`，workflow 文件名改成 `ci.yml`。技术栈未定的部分留注释占位。文件名与模板开头的触发条件（推 main、`feat/step-**`、`fix/**` 时跑，`paths-ignore` 四行）照留：execute 与 hotfix 用 `scripts/ci-wait.sh` 等 step 分支上那一轮的结果，它按 `ci.yml` 这个名字与代码指纹（`scripts/ci-code-hash.sh`）找 run；要改 `paths-ignore`，`scripts/ci-code-hash.sh` 里去掉的路径与 `scripts/doc-load.cjs` 的 `isCode` 同步改。不用 GitHub Actions 的项目，把这两个脚本换成等价的「等这份代码的 CI 结果」并保持退出码（0 通过、1 没过、2 没找到）。push 时若提示 OAuth token 缺 `workflow` scope，提示用户执行 `gh auth refresh -s workflow` 后重推。
 
 # 第六步：CLAUDE.md
 

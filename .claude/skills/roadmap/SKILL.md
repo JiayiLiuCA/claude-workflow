@@ -15,7 +15,7 @@ argument-hint: "<变更描述>"
 
 # 第一步：读取
 
-1. OVERVIEW 开头的「不做」、「路线图」「待决」与「已完成」表（已完成的 step 只在表里，用来确定最大编号与用过的字母）；受影响 milestone 的前置提示文件（`docs/planning/MILESTONES/` 下，有的话）
+1. OVERVIEW 开头的「不做」、「路线图」与「待决」；`ls docs/planning/STEPS/`（做完的 step 不在路线图里，plan 过的 step 都有一份 step 文件，文件名开头就是编号，和路线图一起用来确定最大编号与用过的字母）；受影响 milestone 的前置提示文件（`docs/planning/MILESTONES/` 下，有的话）
 2. 受影响的 step 若已有 step 文件，读其 Plan 的「目标」「范围内」
 
 # 第二步：提出变更方案
@@ -36,7 +36,7 @@ argument-hint: "<变更描述>"
 # 第四步：收尾
 
 1. commit：`Roadmap: <描述>`，正文写改了什么、为什么，新需求的原话附在正文里
-2. 在 main 上的直接 push，下一个 step 从 `origin/main` 建分支才拿得到；`docs/<slug>` 分支 push 后建 PR，正文按 `.claude/skills/close-step/SKILL.md` 第七步的 PR 格式，各段一两行：一句话结论、用户能看到什么不同（路线图改了什么、为什么）、⚠️ 合并风险（哪些 plan 要重跑），根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时接着执行 `gh pr merge --merge`，没有时把 PR 地址告诉用户；step 分支上的不单独 push，随该 step 的 PR 合入
+2. 在 main 上的直接 push，下一个 step 从 `origin/main` 建分支才拿得到；`docs/<slug>` 分支 push 后建 PR，正文按根 CLAUDE.md「Git 约定」的 PR 正文，各段一两行：一句话结论、用户能看到什么不同（路线图改了什么、为什么）、⚠️ 合并风险（哪些 plan 要重跑），根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时接着执行 `gh pr merge --merge`，没有时把 PR 地址告诉用户；step 分支上的不单独 push，随该 step 的 PR 合入
 3. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
 4. 第零步从 step 分支切过来的，切回该分支
 5. 按 CLAUDE.md「沟通风格」的汇报顺序输出摘要：结论一句；改了什么、影响哪些 step；⚠️ 哪些 plan 需要重跑；👉 建议的下一步
