@@ -92,6 +92,13 @@ write("docs/planning/OVERVIEW.md", "# overview\nchanged again\n");
 check("无标记：放行", 0, run());
 git("checkout", "--", "docs/planning/OVERVIEW.md");
 
+// 总会话的状态文件：项目的 .gitignore 没写它时也不算越界
+write(".claude/advance.json", "{}\n");
+setMarker("plan");
+check("plan：总会话的状态文件不算越界", 0, run());
+fs.rmSync(path.join(root, ".claude", "advance.json"));
+setMarker(null);
+
 // 合并停在半路：对方带进来的文件不算越界
 git("checkout", "-q", "-b", "other");
 write("src/a.ts", "export const a = 100;\n");

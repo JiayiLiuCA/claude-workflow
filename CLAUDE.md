@@ -51,9 +51,10 @@
 | `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段依次交给子会话（分了段的 step，每段提交前先做一次测试检查），写完把审查交给子会话（范围审查与测试检查 → 修 → 代码审查 → 修 → 对这批修改再审一轮 → 修 → 需要时安全审查 → 修；原先要问用户的小事按推荐定、验收时列出），之后 push 跑 CI，通过后请用户验收；用户要改的主会话当场改，对这批修改再审一轮、重跑 CI；验收通过后把 close 交给子会话。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
 | `/close-step N` | 把本 step 的信息写到消费点，校验路线图，写实录，确认 CI 通过后建 PR 并合并。由 execute 主会话交给子会话，也可手动跑 |
 | `/hotfix <描述>` | 小改动快速通道，判据见 skill |
+| `/advance` | 总会话（可选，要在 T3 Code 里用）：按路线图把下一个 step 的 plan、execute 各开成一个会话，做完接着开下一个；当前 step 等验收时提前开下一个 step 的 plan。哪个会话在等用户，就告诉用户去那个会话说。只排工，不碰代码、不切分支。不用它时照旧自己开会话跑各阶段 |
 | `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a）。拆出 step 时问清用户已定的事、明确不做的事、要不要先讨论 |
 
-Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，close 以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。启动前的三步与 bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI 时工作树也没有标记，这几种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。
+Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，close 以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。启动前的三步与 bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI 时工作树也没有标记，这几种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。总会话没有阶段标记，SessionStart 凭 `.claude/advance.json` 里记的会话编号认出它，提示重新调用 `/advance`。
 
 ## 模型与档位
 
@@ -66,12 +67,13 @@ Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答�
 | 写代码的各段 | Claude Opus 5.5 | `high` |
 | 审查 | Claude Opus 5.5 | `xhigh` |
 | 收尾 | Claude Opus 5.5 | `high` |
+| 总会话（`/advance`） | Claude Opus 5.5 | `high` |
 
 `/code-review` 的档位是那个命令自己的参数，默认 `xhigh`，见 execute-step，和这张表是两回事。写代码降到 `high` 之后，拿审查查出的条数、CI 失败的次数、验收时用户要求改的次数和以前比；变差了先把写代码调回 `xhigh`。
 
 ## 阶段纪律（hooks 强制）
 
-阶段 skill 把阶段名写入 `.claude/workflow-phase`。Plan / Close / Roadmap 只允许写 `docs/planning/` 与 `.claude/rules/`；Execute 禁止写这两处。功能目录下的 CLAUDE.md 域笔记各阶段都可写。**被 hook 拦下即越界，不要换写法（`python -c`、`node -e` 等）绕过。** 新会话开头不清标记：同一工作树里可能有别的会话（如 execute 交出的子会话）正在用它，要并行做别的事在另一份代码副本（git worktree）里开会话；确认是已结束会话留下的残留、又误拦时才手动 `rm .claude/workflow-phase`。
+阶段 skill 把阶段名写入 `.claude/workflow-phase`。Plan / Close / Roadmap 只允许写 `docs/planning/` 与 `.claude/rules/`；Execute 禁止写这两处。功能目录下的 CLAUDE.md 域笔记各阶段都可写；总会话的状态文件 `.claude/advance.json` 不受阶段限制。**被 hook 拦下即越界，不要换写法（`python -c`、`node -e` 等）绕过。** 新会话开头不清标记：同一工作树里可能有别的会话（如 execute 交出的子会话）正在用它，要并行做别的事在另一份代码副本（git worktree）里开会话；确认是已结束会话留下的残留、又误拦时才手动 `rm .claude/workflow-phase`。
 
 ## Git 约定
 

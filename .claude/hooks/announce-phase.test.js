@@ -15,13 +15,18 @@ const marker = path.join(root, ".claude", "workflow-phase");
 fs.mkdirSync(path.dirname(marker), { recursive: true });
 
 const setMarker = (v) => (v === null ? fs.rmSync(marker, { force: true }) : fs.writeFileSync(marker, v));
-const run = (...args) => {
+// 本机在 T3 Code 里跑自测时环境里有 T3CODE_THREAD_ID：先去掉，要用的用例自己给
+const baseEnv = { ...process.env, CLAUDE_PROJECT_DIR: root };
+delete baseEnv.T3CODE_THREAD_ID;
+const runEnv = (env, ...args) => {
   const r = spawnSync(process.execPath, [ANNOUNCE, ...args], {
-    env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    env: { ...baseEnv, ...env },
     encoding: "utf8",
   });
   return { status: r.status, out: r.stdout };
 };
+const run = (...args) => runEnv({}, ...args);
+const advance = path.join(root, ".claude", "advance.json");
 
 let failed = 0;
 let total = 0;
@@ -64,6 +69,30 @@ check("新会话：容错换行与大小写", r.out.includes("Plan"));
 setMarker("bogus");
 r = run("new");
 check("不认识的标记：不输出", r.status === 0 && r.out === "");
+
+// 总会话（/advance）
+fs.writeFileSync(advance, JSON.stringify({ orchestrator: "t-1", threads: [] }));
+setMarker(null);
+r = runEnv({ T3CODE_THREAD_ID: "t-1" });
+check("总会话续接、没有标记：提示重新调用 /advance", r.status === 0 && r.out.includes("重新调用 /advance"));
+r = runEnv({ T3CODE_THREAD_ID: "t-1" }, "new");
+check("总会话清空前文：同样提示重新调用 /advance", r.out.includes("重新调用 /advance"));
+r = runEnv({ T3CODE_THREAD_ID: "t-2" });
+check("别的会话、没有标记：不输出", r.status === 0 && r.out === "");
+setMarker("execute");
+r = runEnv({ T3CODE_THREAD_ID: "t-1" });
+check("总会话续接、有 step 的标记：只提示 /advance，不让它调用阶段 skill", r.out.includes("重新调用 /advance") && !r.out.includes("重新调用 /execute-step"));
+check("总会话续接：保留 step 会话的标记", fs.readFileSync(marker, "utf8") === "execute");
+r = runEnv({ T3CODE_THREAD_ID: "t-2" });
+check("step 会话续接：照常提示阶段 skill，不提 /advance", r.out.includes("重新调用 /execute-step") && !r.out.includes("/advance"));
+r = run();
+check("没有会话编号的续接：两句都给", r.out.includes("本会话是总会话") && r.out.includes("重新调用 /execute-step"));
+r = run("new");
+check("没有会话编号的新会话：不提 /advance", !r.out.includes("/advance"));
+fs.writeFileSync(advance, "{not json");
+r = runEnv({ T3CODE_THREAD_ID: "t-1" });
+check("状态文件坏了：照常按标记播报", r.status === 0 && r.out.includes("重新调用 /execute-step"));
+fs.rmSync(advance);
 
 fs.rmSync(root, { recursive: true, force: true });
 console.log(`\n${total - failed}/${total} passed`);

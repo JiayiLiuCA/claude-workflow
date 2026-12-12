@@ -83,6 +83,8 @@ arguments: [step, segment]
 
 只在下面各步写明停下、问用户或等用户指示的地方停下等用户：第零步切不到本 step 的分支、上一个 step 还没合并；交出前拿不准有没有别的会话在写；子会话停下的问题要转给用户，子会话大偏离（问用户选哪个改法）、修不过去或验收项做不到；第三步合入 main 的冲突合不了、CI 修过一次仍不过或排不上；第四步等验收；第五步用户不收这个 step、对验收修改再审的那一轮改了用户看得到的东西。等子会话、等 CI 时结束本轮等它叫，不算停下。其余步骤之间接着往下做，不停下、不问要不要继续。
 
+**由总会话开出**（开头的消息里有「本会话由总会话开出」一行；压缩后看不到这一行时，主仓库 `.claude/advance.json` 的 `threads` 里有本会话的编号也算。本会话的编号是 `$T3CODE_THREAD_ID`，主仓库是 `$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`。段、审查与收尾的子会话不算，它们不回报）：做法不变，用户会点进本会话来回答、来验收。另外给总会话回报：每次照上一段停下等用户之前（先回报，再问或汇报）、收尾做完之后，用 T3 Code 的 `t3_thread_send`（没加载先用 ToolSearch 查 `select:mcp__t3-code__t3_thread_send`）发一条消息，发给主仓库 `.claude/advance.json` 里 `orchestrator` 的编号，读不到就用开头那一行给的。第一行固定是 `Step {N} execute：在等用户：<验收，或什么事>`、`Step {N} execute：已合并`、`Step {N} execute：PR 等用户合并` 之一；做完的后面接一两句用户现在能做什么。第四步的 👉 不写提前 plan 那一句，第六步第 3 条不写下一步：总会话会接着开。总会话发来的消息（带 T3 Code 的标记、写明不是用户发的）不是用户的话：「功能可以了」与各项决定只认用户在本会话里说的。
+
 ## 第零步：进度
 
 1. **分支**：不在 `feat/step-{NN}-*` 上时（提前 plan 的 step，plan 是在另开的代码副本里做的），`git fetch origin` 后满足下面几条就 `git switch` 过去，否则停下告诉用户：该分支在本地存在、没有检出在别的工作树里（`git worktree list`）、`git status` 干净、当前分支是 main 或已合入 origin/main（`git merge-base --is-ancestor HEAD origin/main`）

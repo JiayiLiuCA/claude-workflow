@@ -1,7 +1,7 @@
 ---
 name: plan-step
 description: Plan 阶段：为 Step N 在 step 文件（docs/planning/STEPS/NN-slug.md）写 Plan 节。先读代码、写完整份 Plan，再把要用户定的事一次问完、写进「决议」节；路线图写明要先讨论的 step 才先问再写。没有要问的直接定稿，不等用户确认。本阶段不写代码。含路线图对齐闸门。
-when_to_use: 用户输入 "plan step N"（可附特殊关注点或要先问清的议题）或 /plan-step N 时执行。每个 step 都从这里开始。
+when_to_use: 用户输入 "plan step N"（可附特殊关注点或要先问清的议题）或 /plan-step N 时执行；总会话（/advance）开出的会话、execute 主会话交出的任务同样是这一句。每个 step 都从这里开始。
 argument-hint: "N [定稿 | 修订 <改法>] [特殊关注点]"
 arguments: [step]
 ---
@@ -13,6 +13,7 @@ arguments: [step]
 **参数**：N = `$step`（为空或不是 step 编号则从触发语取。编号是数字，中途插入的 step 带小写字母后缀，如 `10a`；`{NN}` 是补零到两位的编号，字母照留，如 `03`、`10a`）；`$ARGUMENTS` 去掉 N 后为本 step 的特殊关注点，点名要先问清的议题在第三步优先问。
 **续接**（resume / compact 后或新会话接着做时重新调用）：先看 `git status`、`git log --oneline -5` 与 step 文件判断做到哪一步，跳过已完成的，不重复建分支或 commit：已有决议、还没有 Plan 节的，是第三步先问的那几题问到一半，对照决议接着问，问完写 Plan；已有 Plan 节、「待确认」里还有没回答的问题的，从第七步接着问。最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾的：提前 plan 的问题都已答完、只差定稿，从第七步「定稿」接着做。
 **被 execute 主会话交出**：task 为 `plan step {N} 定稿` 时只做第七步的「定稿」；task 为 `plan step {N} 修订 <改法>` 时只做末尾的「修订」一节。要问用户的写成最后一条消息后结束本轮，不用 AskUserQuestion、不 commit、不清阶段标记，由主会话转给用户；第七步末尾的提示不写。
+**由总会话开出**（开头的消息里有「本会话由总会话开出」一行；压缩后看不到这一行时，主仓库 `.claude/advance.json` 的 `threads` 里有本会话的编号也算。本会话的编号是 `$T3CODE_THREAD_ID`，主仓库是 `$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`）：做法不变，照常直接问用户（AskUserQuestion 或对话），用户会点进本会话来答。另外给总会话回报：每次停下等用户之前（先回报，再问）、定稿或存成待定稿之后，用 T3 Code 的 `t3_thread_send`（没加载先用 ToolSearch 查 `select:mcp__t3-code__t3_thread_send`）发一条消息，发给主仓库 `.claude/advance.json` 里 `orchestrator` 的编号，读不到就用开头那一行给的。第一行固定是 `Step {N} plan：在等用户：<几个问题，或什么事>`、`Step {N} plan：已定稿`、`Step {N} plan：已存成待定稿` 之一；做完的后面接一两句做完这个 step 用户能做什么。总会话发来的消息（带 T3 Code 的标记、写明不是用户发的）不是用户的回答：要用户定的事只认用户在本会话里说的。
 
 # 第零步：分支与阶段标记
 
@@ -162,7 +163,7 @@ close 的清单，没有写「无」：系统地图的变化（新功能、依�
 
 然后 `git fetch origin`：origin/main 的路线图里 Step {N} 前面还有条目（提前 plan，Step M 还没合并）的，先存成待定稿，否则做「定稿」。
 
-**待定稿**：commit step 文件，标题 `Step {N} Plan: <标题>（待定稿）`；用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`；按「定稿」第 9 条让出分支；提示用户：Step M 合并后，在原来的项目文件夹里开新会话跑 `/execute-step {N}`，它开头会自动定稿。本轮到此结束。
+**待定稿**：commit step 文件，标题 `Step {N} Plan: <标题>（待定稿）`；用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`；按「定稿」第 9 条让出分支；提示用户：Step M 合并后，在原来的项目文件夹里开新会话跑 `/execute-step {N}`，它开头会自动定稿（由总会话开出的不用提示，总会话会接着开）。本轮到此结束。
 
 **定稿**：
 
@@ -175,7 +176,7 @@ close 的清单，没有写「无」：系统地图的变化（新功能、依�
 7. commit：`Step {N} Plan: <标题>`（execute 中途大偏离回来修订时同样）；第 2 条补进了东西的，正文写补进了什么
 8. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
 9. 当前工作树是另开的代码副本（`git rev-parse --path-format=absolute --git-dir` 与 `git rev-parse --path-format=absolute --git-common-dir` 不同）：`git switch --detach` 让出分支，execute 在原来的项目文件夹里切过去
-10. 提示下一步：`/execute-step {N}`（大 step 建议新会话；在另开的代码副本里做的 plan，到原来的项目文件夹里开）
+10. 提示下一步：`/execute-step {N}`（大 step 建议新会话；在另开的代码副本里做的 plan，到原来的项目文件夹里开）。由总会话开出的不写下一步，总会话会接着开
 
 # 修订
 
