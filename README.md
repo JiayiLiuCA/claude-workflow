@@ -228,7 +228,7 @@ plan 给每条验收标准标明验证层级，execute 按层级逐条自检：
 
 想让 step 一个接一个自己往下走，在 T3 Code 里开一个会话跑 `/advance`。这个会话一直开着，只做三件事：按路线图与 git 判断做到哪了；给下一件事开一个会话（当前 step 的 plan，plan 好了开它的 execute，合并后开下一个 step）；告诉你哪个会话在等你。
 
-- **你在哪说话**：plan 的问题、验收都在那个 step 自己的会话里说，总会话只给你链接，不转达。在总会话里可以问进度、提排工的要求（「做到 Step 12 为止」「先别开新的」）、提新需求与小改动（它排到当前 step 合并之后，开一个会话做）
+- **你在哪说话**：plan 的问题、验收都在那个 step 自己的会话里说，总会话只给你链接，不转达。在总会话里可以问进度、提排工的要求（「做到 Step 12 为止」「先别开新的」）、提新需求与小改动（它排到两个 step 之间，开一个会话做）
 - **等你验收的时候不闲着**：当前 step 审查做完、在等你验收时，总会话在另一份代码副本里提前开下一个 step 的 plan
 - **不碰代码**：它不读代码、不写代码、不切分支，只改自己的状态文件 `.claude/advance.json`（不进 git）。合并满 5 个 step 它会换一个新的总会话接着做；被压缩或清空前文后，按提示重新调用 `/advance` 就能接上
 - **不用也行**：plan、execute 的做法不因它改变，不开总会话时照旧自己开会话跑这两句
@@ -356,7 +356,7 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 │   │   ├── phase-audit.js           # PostToolUse：Bash/PowerShell 之后用 git status 兜底审计
 │   │   ├── phase-audit.test.js      # 审计自测（node 运行，22 用例，需要 git）
 │   │   ├── announce-phase.js        # SessionStart：续接时播报当前阶段、提示重调 skill；新会话只播报、不清标记；认出总会话
-│   │   ├── announce-phase.test.js   # 播报自测（node 运行，22 用例）
+│   │   ├── announce-phase.test.js   # 播报自测（node 运行，24 用例）
 │   │   └── package.json             # 声明 CommonJS：项目根设了 "type": "module" 时 hook 照常加载
 │   ├── skills/                      # product / design-draft / tech-stack / bootstrap / plan-step / execute-step / close-step / hotfix / roadmap
 │   │                                # scope-review / test-check：只读的审查 skill，只由 execute-step 调用
@@ -386,7 +386,7 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 
 1. **`phase-guard.js`（PreToolUse）**：Write / Edit / NotebookEdit 按路径判断；Bash / PowerShell 从命令文本启发式提取写入目标（重定向、heredoc 首行、tee、sed -i、mv / cp / rm / touch / mkdir、git rm / mv、Set-Content / Out-File / Remove-Item 等），越界写入直接拒绝。含变量或命令替换的路径 fail-open，但文本里出现 `docs/planning` 或 `.claude/rules` 的一律按文档处理；`git restore` / `git clean` 不算写入，审计要求回滚时不会被自己拦住。必须拦 Bash 的原因：auto 权限模式下 Claude Code 会引导模型优先用 Bash 改文件，只拦 Write/Edit 等于没拦。
 2. **`phase-audit.js`（PostToolUse）**：每次 Bash / PowerShell 之后跑 `git status`，execute 阶段文档范围内不该有未提交改动，其他阶段文档范围外不该有；发现即报告并要求回滚。同一组文件只报一次。
-3. **`announce-phase.js`（SessionStart）**：resume / compact 时播报当前阶段并提示重新调用 skill；新会话（startup / clear）发现工作树已有阶段标记时只播报、不清除，因为它多半属于同一工作树里还在跑的子会话，清掉了那个子会话就失去拦截。本会话是总会话时（状态文件里记的会话编号与本会话的相同），只提示重新调用 `/advance`，不让它照 step 会话的标记调用阶段 skill。
+3. **`announce-phase.js`（SessionStart）**：resume / compact 时播报当前阶段并提示重新调用 skill；新会话（startup / clear）发现工作树已有阶段标记时只播报、不清除，因为它多半属于同一工作树里还在跑的子会话，清掉了那个子会话就失去拦截。本会话是总会话时（状态文件里记的会话编号与本会话的相同），只提示重新调用 `/advance`，不让它照 step 会话的标记调用阶段 skill；被接替的总会话则提示把消息转给现在的总会话。
 
 域笔记（功能目录下的 `CLAUDE.md`，根目录与 `.claude/` 下的除外）两道检查都放行。截图目录 `.claude/verify/` 既非文档也非代码，各阶段都可写，close 收尾时清空。总会话的状态文件 `.claude/advance.json` 同样各阶段都可写：总会话和 step 的会话共用工作树，step 的标记不该拦它。启发式拦不住的写法（`python -c` / `node -e` 里的 fs 调用）由审计兜底。
 

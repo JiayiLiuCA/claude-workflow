@@ -22,7 +22,7 @@ arguments: [step, segment]
 
 下文的 `<base>` 指 `$(git merge-base origin/main HEAD)`，「commit 正文」指 `git log --format='%h %s%n%b' <base>..HEAD` 的输出；带 `<base>` 的命令写给别的会话或 skill 时，把它换成实际的 commit id。
 
-**无 origin**：不 fetch、不合入、不 push、不等 CI，本 skill 里的 `origin/main` 都换成本地 `main`；主会话第三步不做，第五步不 push、不等 CI，收尾做完的标志由「有 PR」换成本地 main 上有 `Step {N} Close:` commit。
+**无 origin**：不 fetch、不合入、不 push、不等 CI，本 skill 里的 `origin/main` 都换成本地 `main`；主会话第三步不做，第五步不 push、不等 CI，收尾做完的标志由「PR 已合并」换成本地 main 上有 `Step {N} Close:` commit。
 
 段与审查先确认当前在 `feat/step-{NN}-*` 分支上（主会话见其第零步），接着写入阶段标记（用 Bash 执行 `printf 'execute' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`），做完时清除（用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`）。主会话开头不写：标记是整个工作树共用的，子会话在跑或停下等答复时是它的，主会话只在下文写明的地方写入与清除。
 
@@ -45,7 +45,7 @@ arguments: [step, segment]
 | 大偏离：方案更换、范围增减、契约 / schema 变化，或照 Plan 做不下去。用户定的改法另按下文判 | 按「大偏离」中止 |
 | 测试、类型检查或 build 修不过去 | 停下，最后一条消息写明卡在哪、试过什么 |
 
-**停下问用户**（只用在大偏离，以及要用户给权限、凭证或要动用户本机的数据与环境的时候）：手上不受这些问题影响的部分先做完，再把问题一次问完，按 CLAUDE.md「沟通风格」的中途停下格式，能截图或画草图的附上。段与审查：问题写成最后一条消息后结束本轮，不用 AskUserQuestion，不 commit、不清阶段标记；主会话把它转给用户、把答复发回（用户手动跑时这条消息就是直接问用户）。主会话：直接问（AskUserQuestion 或对话）。答复回来后接着做，记进「临场决策」，写明用户定；答复改了 Plan 的按「用户定的改法」。
+**停下问用户**（只用在要用户给权限、凭证或要动用户本机的数据与环境的时候；大偏离不按这一段，按下文「大偏离」）：手上不受这些问题影响的部分先做完，再把问题一次问完，按 CLAUDE.md「沟通风格」的中途停下格式，能截图或画草图的附上。段与审查：问题写成最后一条消息后结束本轮，不用 AskUserQuestion，不 commit、不清阶段标记；主会话把它转给用户、把答复发回（用户手动跑时这条消息就是直接问用户）。主会话：直接问（AskUserQuestion 或对话）。答复回来后接着做，记进「临场决策」，写明用户定；答复改了 Plan 的按「用户定的改法」。
 
 **用户定的改法**（验收时的要求、问用户后的答复）：只动 Plan 里的规则、契约或文案，不换方案、不增减范围、不改 schema 的，在本会话照改，记「偏离」并写明用户定，Plan 里要随之改的原文写进「临场决策」交给 close；换方案、增减范围或改 schema 的：段与审查说明后按「大偏离」处理，验收时提的不在本 step 改，见主会话第五步。
 
@@ -55,7 +55,7 @@ arguments: [step, segment]
 
 ## commit
 
-标题：段 `Step {N} Execute: <段标题>（P{k}）`；审查 `Step {N} Execute: review fixes（范围与测试）`、`Step {N} Execute: review fixes（代码审查）`；合入 main 时合了冲突的 `Step {N} Execute: 合入 main`；CI 没过的修复 `Step {N} Execute: CI fixes`；用户验收时的修改 `Step {N} Execute: <子标题>`，对这批修改再审一轮的 `Step {N} Execute: review fixes（验收修改）`。`review fixes（代码审查）` 之后改了代码、又没有再审过的 commit（CI fixes、合入 main 时合的代码冲突）在「验收」写明没有经过审查。正文固定四段，无内容写「无」：
+标题：段 `Step {N} Execute: <段标题>（P{k}）`；审查 `Step {N} Execute: review fixes（范围与测试）`、`Step {N} Execute: review fixes（代码审查）`；合入 main 时合了冲突的 `Step {N} Execute: 合入 main`；CI 没过的修复 `Step {N} Execute: CI fixes`；用户验收时的修改 `Step {N} Execute: <子标题>`，对这批修改再审一轮的 `Step {N} Execute: review fixes（验收修改）`；用户说「功能可以了」之后的 `Step {N} Execute: 验收通过`。`review fixes（代码审查）` 之后改了代码、又没有再审过的 commit（CI fixes、合入 main 时合的代码冲突）在「验收」写明没有经过审查。正文固定四段，无内容写「无」：
 
 ```text
 偏离：与 plan 不同之处 + 原因
@@ -83,16 +83,22 @@ arguments: [step, segment]
 
 只在下面各步写明停下、问用户或等用户指示的地方停下等用户：第零步切不到本 step 的分支、上一个 step 还没合并；交出前拿不准有没有别的会话在写；子会话停下的问题要转给用户，子会话大偏离（问用户选哪个改法）、修不过去或验收项做不到；第三步合入 main 的冲突合不了、CI 修过一次仍不过或排不上；第四步等验收；第五步用户不收这个 step、对验收修改再审的那一轮改了用户看得到的东西。等子会话、等 CI 时结束本轮等它叫，不算停下。其余步骤之间接着往下做，不停下、不问要不要继续。
 
-**由总会话开出**（开头的消息里有「本会话由总会话开出」一行；压缩后看不到这一行时，主仓库 `.claude/advance.json` 的 `threads` 里有本会话的编号也算。本会话的编号是 `$T3CODE_THREAD_ID`，主仓库是 `$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`。段、审查与收尾的子会话不算，它们不回报）：做法不变，用户会点进本会话来回答、来验收。另外给总会话回报：每次照上一段停下等用户之前（先回报，再问或汇报）、收尾做完之后，用 T3 Code 的 `t3_thread_send`（没加载先用 ToolSearch 查 `select:mcp__t3-code__t3_thread_send`）发一条消息，发给主仓库 `.claude/advance.json` 里 `orchestrator` 的编号，读不到就用开头那一行给的。第一行固定是 `Step {N} execute：在等用户：<验收，或什么事>`、`Step {N} execute：已合并`、`Step {N} execute：PR 等用户合并` 之一；做完的后面接一两句用户现在能做什么。第四步的 👉 不写提前 plan 那一句，第六步第 3 条不写下一步：总会话会接着开。总会话发来的消息（带 T3 Code 的标记、写明不是用户发的）不是用户的话：「功能可以了」与各项决定只认用户在本会话里说的。
+**由总会话开出**（开头的消息里有「本会话由总会话开出」一行；压缩后看不到这一行时，主仓库 `.claude/advance.json` 的 `threads` 里有本会话的编号也算。本会话的编号是 `$T3CODE_THREAD_ID`，主仓库是 `$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`。段、审查与收尾的子会话不算，它们不回报）：做法不变，用户会点进本会话来回答、来验收。另外给总会话回报：每次照上一段停下等用户之前（先回报，再问或汇报）、收尾做完之后，用 T3 Code 的 `t3_thread_send`（没加载先用 ToolSearch 查 `select:mcp__t3-code__t3_thread_send`）发一条消息，发给主仓库 `.claude/advance.json` 里 `orchestrator` 的编号，读不到就用开头那一行给的。第一行固定是 `Step {N} execute：在等用户：<验收，或什么事>`、`Step {N} execute：已合并`、`Step {N} execute：PR 等用户合并` 之一；做完的后面接一两句用户现在能做什么，等用户合并的另写 PR 地址。第四步的 👉 不写提前 plan 那一句，第六步第 3 条不写下一步：总会话会接着开。总会话发来的消息（带 T3 Code 的标记、写明不是用户发的）不是用户的话：「功能可以了」与各项决定只认用户在本会话里说的。
 
 ## 第零步：进度
 
 1. **分支**：不在 `feat/step-{NN}-*` 上时（提前 plan 的 step，plan 是在另开的代码副本里做的），`git fetch origin` 后满足下面几条就 `git switch` 过去，否则停下告诉用户：该分支在本地存在、没有检出在别的工作树里（`git worktree list`）、`git status` 干净、当前分支是 main 或已合入 origin/main（`git merge-base --is-ancestor HEAD origin/main`）
 2. **提前 plan 的定稿**：最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾时，plan 还差定稿。origin/main 的路线图里 Step {N} 前面还有条目（上一个 step 还没合并）：停下，告诉用户合并后再跑。否则同第一步第 1、2 条交出，`task` 写 `plan step {N} 定稿`，模型与档位用表里 plan 那一行；子会话结束后有不带「（待定稿）」的 `Step {N} Plan:` commit、`git status` 干净即做完，否则同第一步第 3 条处理
-3. `git stash list` 里有本 step 大偏离时暂存的代码：不在本会话里取（交出前工作树要干净）。交出接着做的那一段时，在 `task` 的补充说明里写明 stash 名，由那一段照修订后的 Plan 定取回还是重写
+3. `git stash list` 里有本 step 大偏离时暂存的代码：不在本会话里取（交出前工作树要干净）。交出接着做的那一段时，在 `task` 的补充说明里写明 stash 名，由那一段照修订后的 Plan 定取回还是重写。暂存之后还没有 `Step {N} Plan: 修订` 的 commit（`git log --format=%s 'stash@{n}^..HEAD'` 里没有）：用户还没选定改法，或修订没做完，不重新交出这一段，从第一步第 3 条「大偏离」那一条接着做；对话摘要里找不到当时摆出的几个改法时，不带 stash 名重新交出这一段，让它再报一次
 4. step 文件完整阅读（决议 + Plan）。段取自 Plan「执行分段」，没有该小节时只有 P1
-5. `.claude/workflow-phase` 是 `close`、或已交出过收尾而它还没结束的：直接做第六步第 2 条。否则 `git log --format='%h %s' <base>..HEAD` 定位进度，从第一件没做完的事接着做：标题带（P{k}）的段已做完；有 `review fixes（代码审查）` 的审查已做完（审查已交出而还没结束的接着等它）；有 `Step {N} Execute: 验收通过` 的验收已做完，从第六步接着做；`gh pr view --json url` 查得到 PR 的收尾已做完。审查做完而还没有 `验收通过` 的从第三步接着做：合入与 push 重做不出错，CI 已经过了的 `ci-wait.sh` 马上返回；对话摘要里已经向用户汇报过、正在等验收或在改验收时的修改的，CI 通过后接着等或接着改，不重发整份汇报
-6. 告诉用户接下来的顺序：各段、审查、CI、用户验收、收尾
+5. **按 git 定位**：`git log --format='%h %s' <base>..HEAD`，从第一件没做完的事接着做：标题带（P{k}）的段已做完；有 `review fixes（代码审查）` 的审查已做完；有 `Step {N} Execute: 验收通过` 的验收已做完，从第六步接着做；`gh pr view --json state` 是 `MERGED` 的收尾已做完（没有自动合并许可时是 PR 开着）
+6. **那件事已经交出、子会话还没结束的，接着等它，不重新交出**（plan 的定稿与修订、各段、审查、收尾都一样），它结束后从交出它的那一步的「子会话结束后」接着做。怎么认：对话摘要里记着它的 `taskId`，`task_status` 的 `workState` 不是 `result_available`；或工作树有阶段标记而第 5 条定位到的那件事是交给子会话做的（`plan` 是定稿或修订的，各段与审查没做完时的 `execute` 是那一段或审查的，已有 `验收通过` 时的 `close` 是收尾的）。标记是 `close` 而还没有 `验收通过` commit：是用户提前手动跑 `/close-step` 留下的，不是在跑的收尾，告诉用户，等他确认后清掉
+7. **审查做完而还没有 `验收通过` 的**，按下面接：
+   - 工作树有没提交的修改（CI 的修复或验收时的修改改到一半，标记是本会话写的）：先接着改完、提交
+   - 再从第三步接着做：合入与 push 重做不出错，CI 已经过了的 `ci-wait.sh` 马上返回
+   - 最后一个验收修改 commit 之后已有 `review fixes（验收修改）`：用户已经说过「功能可以了」，从第五步第 1 条的末尾接着做（那个 commit 记了 `[过目]`、`[代定]` 条目而对话摘要里看不到用户回过话的，先列给用户等回复），再做第 2、3 条
+   - 其余是在等验收或在改验收时的修改：对话摘要里已经向用户汇报过的接着等或接着改，不重发整份汇报；没汇报过的做第四步
+8. 告诉用户接下来的顺序：各段、审查、CI、用户验收、收尾
 
 ## 第一步：依次交出各段
 
@@ -131,7 +137,7 @@ CI 通过后，从各段与两个 review fixes 的 commit 正文、审查子会�
 2. **现在能做什么了**：用户可见的功能与行为变化
 3. **和 plan 说好的有什么不一样**：功能多了 / 少了 / 变了，各附一句为什么
 4. ✅ **验收**：测试通过数一行；审查一行（查出几条、修了几条；哪一项没跑成的写 ❌ 与原因）；CI 通过
-5. ⚠️ **遗留问题**
+5. ⚠️ **风险与遗留**：遗留问题；审查之后改了代码、又没有再审过的 commit（CI fixes、合入 main 时合的代码冲突）各一行，写改了什么
 6. 👀 **需要用户亲自看**：审美项给截图、说看什么，真实外部环境项按操作步骤写；Plan 写明、测试验过的功能性行为不列。另列「等你过目」清单，只收各段与两个 review fixes commit 正文的 `[过目]` 条目里三条都满足的：选了的做法与另一个选法的差别在审美或偏好上（样子、位置、排法、动效、名称叫什么）；先例定不了（先例只是相近，两种做法都说得通）；易用性或通行的界面做法上也没有理由定下来。其余的都不收（有这类理由的、先例直接定了的、提示句与说明句的措辞、行为与页面说明的事实），在清单后写一句「另有 N 处按易用性和现有页面的做法定了，要看我逐条列出」，这一句不算等用户看的事。收的每条一行：遇到什么、选了什么、另一个选法，能截图的附截图。再列「替你定的事」：各段与两个 review fixes commit 正文里的 `[代定]` 条目，全部逐条列，每条一行：遇到什么、定了什么与理由、另一个选法，能截图的附截图；用户要换成另一个选法的按第五步改
 7. ❓ **需要用户决定的事**
 8. 👉 验收完回复「功能可以了」，我收尾并合并（根 CLAUDE.md 没有「自动合并：已许可」那一行的写：我收尾、建好 PR 等你合并）；要改的直接说。等你看的这段时间可以提前做下一个 step 的 plan，要在另一份代码副本里开新会话（要你代开就用 T3 Code 从 origin/main 开一个 worktree 新线程，任务写 `/plan-step <下一个 step 的编号>`）
@@ -142,7 +148,7 @@ CI 通过后，从各段与两个 review fixes 的 commit 正文、审查子会�
 
 用户说「功能可以了」之后：
 
-1. **对验收时的修改再审一轮**（验收期间有修改的 commit、它们之后还没有 `review fixes（验收修改）` 的才做）：写入阶段标记，运行 `/code-review medium <验收前的 commit>..HEAD`（不加 `--fix`；`<验收前的 commit>` 是第四步汇报时的 HEAD，即第一个验收修改 commit 的父 commit）。结果按「审查」第三步第 1 条分流、修，修完跑受影响的测试与类型检查，这一轮的修改不再审。commit `Step {N} Execute: review fixes（验收修改）`，没有要改的也提交（`--allow-empty`），「验收」写逐条结论；清除阶段标记。这一轮改了用户看得到的东西（记了 `[过目]`、`[代定]` 条目，或改到已截图的页面）：重截后逐条列给用户，等用户回一句再往下；没有的不停。`/code-review` 跑不起来：按「共用规则」末尾那一句，在这个 commit 的「验收」写明
+1. **对验收时的修改再审一轮**（最后一个验收修改 commit 之后还没有 `review fixes（验收修改）` 的才做；验收期间没有修改的不做）：写入阶段标记，运行 `/code-review medium <起点>..HEAD`（不加 `--fix`；`<起点>` 是上一个 `review fixes（验收修改）` commit，没有就是第四步汇报时的 HEAD，即第一个验收修改 commit 的父 commit）。结果按「审查」第三步第 1 条分流、修，修完跑受影响的测试与类型检查，这一轮的修改不再审。commit `Step {N} Execute: review fixes（验收修改）`，没有要改的也提交（`--allow-empty`），「验收」写逐条结论；清除阶段标记。这一轮改了用户看得到的东西（记了 `[过目]`、`[代定]` 条目，或改到已截图的页面）：重截后逐条列给用户，等用户回一句再往下；没有的不停。`/code-review` 跑不起来：按「共用规则」末尾那一句，在这个 commit 的「验收」写明
 2. 验收期间有新 commit 的：`git push`，重做第三步第 2 条，等 CI 通过
 3. commit `Step {N} Execute: 验收通过`（`--allow-empty`），正文四段：偏离、临场决策写「无」，遗留写用户验收时提出、要排成后面 step 的事（没有写「无」），验收写用户验收的结论（看过并认可的、要求改的各对应哪个 commit）。收尾凭这个 commit 判断用户已验收，没有它不合并
 

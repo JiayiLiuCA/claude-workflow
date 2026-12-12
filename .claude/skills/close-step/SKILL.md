@@ -15,14 +15,14 @@ arguments: [step]
 # 第零步：阶段标记与同步
 
 1. 用 Bash 执行 `printf 'close' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
-2. `git fetch origin` 后 `git merge origin/main`。冲突只在文档上的照两边的意思合好后 `git commit`（别人的条目照留，本 step 的照本分支）；碰到代码的停下，列出冲突文件：收尾不改代码，由 execute 主会话合好后叫回来。然后 `git push -u origin HEAD`（合入带进了代码时，CI 在写文档期间跑）。无 origin 时跳过本条，下文的 `origin/main` 换成本地 `main`
+2. `git fetch origin` 后 `git merge origin/main`。冲突只在文档上的照两边的意思合好后 `git commit`（别人的条目照留，本 step 的照本分支）；碰到代码的先 `git merge --abort`（工作树回到合入之前），再停下，列出冲突文件：收尾不改代码，由 execute 主会话合好后叫回来。然后 `git push -u origin HEAD`（合入带进了代码时，CI 在写文档期间跑）。无 origin 时跳过本条，下文的 `origin/main` 换成本地 `main`
 
 # 第一步：收集输入
 
 只读这三样：
 
 1. step 文件 Plan 节的「目标」「文档影响」「执行分段」：Grep 定位后读该段，不通读
-2. Execute commit 正文：`git log --no-merges origin/main..HEAD --format='%h %s%n%b'`。核对各段、`review fixes（代码审查）` 与 `Step {N} Execute: 验收通过` 的 commit 齐全。缺前两样的 execute 未完成，停下。只缺 `验收通过` 的是用户还没验收，停下，最后一条消息写明：回 execute 主会话验收；没有主会话（各阶段是用户自己逐个跑的）而用户已经看过、认可的，回一句「验收过了」，本会话补上这个 commit（`git commit --allow-empty`，正文四段，「验收」写用户在收尾时确认）后接着做
+2. Execute commit 正文：`git log --no-merges origin/main..HEAD --format='%h %s%n%b'`；合入 main 时合过冲突的 commit 是 merge commit，这条命令看不到，另跑 `git log --merges --grep='Execute: 合入 main' origin/main..HEAD --format='%h %s%n%b'` 读它的正文。核对各段、`review fixes（代码审查）` 与 `Step {N} Execute: 验收通过` 的 commit 齐全。缺前两样的 execute 未完成，停下。只缺 `验收通过` 的是用户还没验收：清掉阶段标记（`rm -f`，同第七步第 5 条；留着的话 execute 主会话会把它当成在跑的收尾）后停下，最后一条消息写明：回 execute 主会话验收；没有主会话（各阶段是用户自己逐个跑的）而用户已经看过、认可的，回一句「验收过了」，本会话补上这个 commit（`git commit --allow-empty`，正文四段，「验收」写用户在收尾时确认）后接着做
 3. `git diff --stat origin/main...HEAD`：动了哪些文件，其中哪些功能目录的 CLAUDE.md 已被 execute 更新
 
 之后只为写入而定点读要改的段落。不通读 diff，不读历史 step 文件。
