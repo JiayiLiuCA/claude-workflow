@@ -28,8 +28,8 @@
 | `docs/planning/MILESTONES/MM-slug.md` | 前置提示：之前的 step 留给这个 milestone 后面的事，每个 milestone 一份 | plan 读「整个 milestone」与本 step 两节，roadmap；milestone 完成后删除 |
 | 功能目录下的 `CLAUDE.md` | 域笔记：该功能放不进代码的知识 | 读到该功能的代码时自动加载 |
 | `.claude/rules/*.md` | 按层的代码规范；只约束几个功能的架构规则 | 读到对应文件时自动加载 |
-| `docs/brief/PRODUCT.md`、`TECH.md` | 项目启动前的产品说明与技术方案 | bootstrap 用一次，之后不读也不更新 |
-| `docs/design-reference/` | 设计稿：样式数值、组件、页面稿与页面对照表 | bootstrap；做界面的 plan / execute 读，execute 新增公用组件时更新组件库 |
+| `docs/brief/PRODUCT.md`、`TECH.md`（有的话） | 项目启动前备好的产品说明与技术方案 | bootstrap 用一次，之后不读也不更新 |
+| `docs/design-reference/`（有的话） | 设计稿：样式数值、组件、页面稿与页面对照表 | bootstrap；做界面的 plan / execute 读，execute 新增公用组件时更新组件库 |
 
 知识先放进代码：类型、命名、测试和必要的注释，规则见各层 rules 的「注释与测试」。放不进代码的才写文档，文档只写当前状态，历史交给 git。写入规则与信息去处见 `.claude/rules/planning-docs.md`，读写这些文件时自动加载。找功能先看末尾导入的「系统地图」，再进对应目录；除 ARCHITECTURE 外，hotfix 与普通会话不预读 planning 文档。
 
@@ -39,14 +39,11 @@
 
 ## 工作流程
 
-项目启动依次走 `/product` → `/design-draft`（有界面时）→ `/tech-stack` → `/bootstrap`，之后每个 step 走 **Plan → Execute → Close**，都从 plan 开始；小改动走 hotfix，路线图变化走 roadmap。收到触发语必须调用对应 skill 按其步骤执行，不要直接开工。自然语言（`plan step 3`）与斜杠形式等价，触发语后的补充说明是该阶段的特殊关注点。不在任何阶段中时，用户要改代码或提新需求却没给触发语，同样不直接开工：按 hotfix 的适用判据判断，小改动提议走 `/hotfix`，新需求、砍功能、拆 milestone、调顺序提议走 `/roadmap`，其余提议开正式 step；`docs/planning/` 还是骨架（尚未 bootstrap）时，按启动顺序提议下一个该跑的命令。
+项目启动跑一次 `/bootstrap`，之后每个 step 走 **Plan → Execute → Close**，都从 plan 开始；小改动走 hotfix，路线图变化走 roadmap。收到触发语必须调用对应 skill 按其步骤执行，不要直接开工。自然语言（`plan step 3`）与斜杠形式等价，触发语后的补充说明是该阶段的特殊关注点。不在任何阶段中时，用户要改代码或提新需求却没给触发语，同样不直接开工：按 hotfix 的适用判据判断，小改动提议走 `/hotfix`，新需求、砍功能、拆 milestone、调顺序提议走 `/roadmap`，其余提议开正式 step；`docs/planning/` 还是骨架（尚未 bootstrap）时，提议先跑 `/bootstrap`。
 
 | 触发 | 做什么 |
 |---|---|
-| `/product` | 分轮问清产品，写 `docs/brief/PRODUCT.md` |
-| `/design-draft` | 按产品说明出 HTML 设计稿到 `docs/design-reference/`：关键页定方向，再铺开其余页面 |
-| `/tech-stack` | 按产品说明与设计稿定技术方案，写 `docs/brief/TECH.md` |
-| `/bootstrap` | 项目启动：读上面三份（缺的补问），实例化文档、rules、CI 与 Step 0 plan（仅一次） |
+| `/bootstrap` | 项目启动（仅一次）：读用户给的简介与事先备好的 `docs/brief/`、`docs/design-reference/`（缺的补问），实例化文档、rules、CI 与 Step 0 plan。用完后用户说「删掉 bootstrap」时按它末尾一节删 |
 | `/plan-step N` | 先读代码、写完 step 文件的 Plan 节，再把要用户定的事一次问完、写进决议，没有要问的直接定稿、不等确认；路线图写明要先讨论的 step 先问再写。含路线图对齐闸门。上一个 step 审查做完、还没合并时可以提前 plan（在另一份代码副本里），合并后由 execute 开头定稿 |
 | `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段依次交给子会话（分了段的 step，每段提交前先做一次测试检查），写完把审查交给子会话（范围审查与测试检查 → 修 → 代码审查 → 修 → 对这批修改再审一轮 → 修 → 需要时安全审查 → 修；原先要问用户的小事按推荐定、验收时列出），之后 push 跑 CI，通过后请用户验收；用户要改的主会话当场改，对这批修改再审一轮、重跑 CI；当场改不了的大改动，大体能用的排成后面的 step，整体偏离太大的回滚（不合并，分支留底，重新 plan）；验收通过后把 close 交给子会话。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
 | `/close-step N` | 把本 step 的信息写到消费点，校验路线图，写实录，确认 CI 通过后建 PR 并合并。由 execute 主会话交给子会话，也可手动跑 |
@@ -54,7 +51,7 @@
 | `/advance` | 总会话（可选，要在 T3 Code 里用）：按路线图把下一个 step 的 plan、execute 各开成一个会话，做完接着开下一个；当前 step 等验收时提前开下一个 step 的 plan。哪个会话在等用户，就告诉用户去那个会话说。只排工，不碰代码、不切分支。不用它时照旧自己开会话跑各阶段 |
 | `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a）。拆出 step 时问清用户已定的事、明确不做的事、要不要先讨论 |
 
-Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，close 以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。启动前的三步与 bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI 时工作树也没有标记，这几种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。总会话没有阶段标记，SessionStart 凭 `.claude/advance.json` 里记的会话编号认出它，提示重新调用 `/advance`。
+Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，close 以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI 时工作树也没有标记，这两种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。总会话没有阶段标记，SessionStart 凭 `.claude/advance.json` 里记的会话编号认出它，提示重新调用 `/advance`。
 
 ## 模型与档位
 
@@ -81,7 +78,7 @@ Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答�
 - 比较与同步一律以 `origin/main` 为基准：PR 在 GitHub 上 merge 后本地 main 不会自动更新
 - **自动合并**：已许可。CI 通过的 PR 由 Claude 用 `gh pr merge --merge` 合并，不等用户点；用户已经验收过的才会走到这一步。删掉这一行，就改回每个 PR 由用户自己合并
 - 阶段 commit：`Step N Plan|Execute|Close: <标题>`，execute 的各段加 `（Pk）`，不分段的是 `（P1）`；execute 正文固定四段：偏离 / 临场决策 / 遗留 / 验收
-- 其他：`Product: …`、`Design: …`、`Tech: …`、`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`、`Workflow: …`（改流程与说明文件本身：`.claude/` 下的 skills、hooks、rules 与本文件，以及整理 planning 文档与域笔记），默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR）。改了路线图的 commit，正文写原因
+- 其他：`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`、`Workflow: …`（改流程与说明文件本身：`.claude/` 下的 skills、hooks、rules 与本文件，以及整理 planning 文档与域笔记），默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR）。改了路线图的 commit，正文写原因
 - 还没有 origin 时：跳过同步、push、等 CI 与建 PR，各 skill 里的 `origin/main` 换成本地 `main`；close 在本地把分支 merge 进 main（没有上面「自动合并」那一行时先经用户确认）
 
 ## 项目架构（自动导入）
