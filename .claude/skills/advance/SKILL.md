@@ -53,7 +53,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 5. 读 `.claude/advance.json`：
    - 没有：新建，`orchestrator` 写本会话的编号，`merged` 为 0，其余为空
    - `orchestrator` 是本会话：接着做
-   - `orchestrator` 是别的会话，而这一轮是用户在本会话里调用的 `/advance`：接手。把原来的编号加进 `retired`，`orchestrator` 改成本会话的编号，`merged` 归零，`threads` 照留
+   - `orchestrator` 是别的会话，而这一轮是用户在本会话里调用的 `/advance`、或开头的消息写明接替总会话（上一个总会话换新时开出的本会话，它可能还没来得及改状态文件）：接手。把原来的编号加进 `retired`，`orchestrator` 改成本会话的编号，`merged` 归零，`threads` 照留
    - `orchestrator` 是别的会话的其余情形（被 step 会话的消息叫起来、resume / compact 后的续接、用户说了别的话）：本会话已被接替。收到的是 step 会话的消息就原样用 `t3_thread_send` 发给现在的总会话；告诉用户总会话换到了哪个会话（没有它的链接就给编号）；结束本轮，下面各步都不做
 
 **无 origin**：不 fetch，下文的 `origin/main` 都换成本地 `main`。
@@ -146,7 +146,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 本会话一直开着，context 会越积越多。`merged` 达到 5、项目文件夹又空着时（第二步第 3 条），不再开 step，换一个新的总会话：
 
 1. `t3_thread_launch`：`title` 写 `总会话`；`message` 两行，`/advance` 与 `接替总会话 <本会话的编号>：状态在 .claude/advance.json`；`modelSelection` 用表里总会话一行；`workspaceStrategy` 是 `{"type": "root"}`
-2. 把状态文件的 `orchestrator` 改成新会话的 `threadId`，本会话的编号加进 `retired`，`merged` 归零：之后的回报直接发到新会话
+2. 把状态文件的 `orchestrator` 改成新会话的 `threadId`，本会话的编号加进 `retired`，`merged` 归零：之后的回报直接发到新会话。新会话已经先改过的不用再改
 3. 告诉用户总会话换到了哪个会话（给链接），之后在那边说话；结束本轮
 4. 之后再被叫起来，按第零步第 5 条最后一种情形处理
 

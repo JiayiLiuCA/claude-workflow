@@ -92,7 +92,7 @@ arguments: [step, segment]
 3. `git stash list` 里有本 step 大偏离时暂存的代码：不在本会话里取（交出前工作树要干净）。交出接着做的那一段时，在 `task` 的补充说明里写明 stash 名，由那一段照修订后的 Plan 定取回还是重写。暂存之后还没有 `Step {N} Plan: 修订` 的 commit（`git log --format=%s 'stash@{n}^..HEAD'` 里没有）：用户还没选定改法，或修订没做完，不重新交出这一段，从第一步第 3 条「大偏离」那一条接着做；对话摘要里找不到当时摆出的几个改法时，不带 stash 名重新交出这一段，让它再报一次
 4. step 文件完整阅读（决议 + Plan）。段取自 Plan「执行分段」，没有该小节时只有 P1
 5. **按 git 定位**：`git log --format='%h %s' <base>..HEAD`，从第一件没做完的事接着做：标题带（P{k}）的段已做完；有 `review fixes（代码审查）` 的审查已做完；有 `Step {N} Execute: 验收通过` 的验收已做完，从第六步接着做；`gh pr view --json state` 是 `MERGED` 的收尾已做完（没有自动合并许可时是 PR 开着）
-6. **那件事已经交出、子会话还没结束的，接着等它，不重新交出**（plan 的定稿与修订、各段、审查、收尾都一样），它结束后从交出它的那一步的「子会话结束后」接着做。怎么认：对话摘要里记着它的 `taskId`，`task_status` 的 `workState` 不是 `result_available`；或工作树有阶段标记而第 5 条定位到的那件事是交给子会话做的（`plan` 是定稿或修订的，各段与审查没做完时的 `execute` 是那一段或审查的，已有 `验收通过` 时的 `close` 是收尾的）。标记是 `close` 而还没有 `验收通过` commit：是用户提前手动跑 `/close-step` 留下的，不是在跑的收尾，告诉用户，等他确认后清掉
+6. **那件事已经交出过的，不重新交出**（plan 的定稿与修订、各段、审查、收尾都一样）。怎么认：scratchpad 的那个文件或对话摘要里记着它的 `taskId`；或工作树有阶段标记，而第 5 条定位到的那件事是交给子会话做的（`plan` 是定稿或修订的，各段与审查没做完时的 `execute` 是那一段或审查的，已有 `验收通过` 时的 `close` 是收尾的）。标记只说明这件事归一个子会话，不说明它还在跑：停下问问题、过不了放行门的子会话都留着标记。用 `task_status` 查：`workState` 不是 `result_available` 的还在跑，接着等它；已经停下的，按交出它的那一步的「子会话结束后」处理（先按 git 判断，没做完读它的最后一条消息）。查不了（哪里都找不到 `taskId`）：问用户那个会话停在哪。标记是 `close` 而还没有 `验收通过` commit：是用户提前手动跑 `/close-step` 留下的，不是在跑的收尾，告诉用户，等他确认后清掉
 7. **审查做完而还没有 `验收通过` 的**，按下面接：
    - 工作树有没提交的修改（CI 的修复或验收时的修改改到一半，标记是本会话写的）：先接着改完、提交
    - 再从第三步接着做：合入与 push 重做不出错，CI 已经过了的 `ci-wait.sh` 马上返回
@@ -105,7 +105,7 @@ arguments: [step, segment]
 一次只交一段，上一段做完再交下一段。
 
 1. **交出前**确认没有别的会话在写这个工作树：上一个子会话已结束（拿不准时用 `task_status` 查，查不了就问用户，不交出），`git status` 干净
-2. **交出**：用 T3 Code 的 `delegate_task`，`task` 写 `execute step {N} P{k}`，后面只接 git 与 step 文件里没有的补充说明；不设 `isolation`，模型与档位照 CLAUDE.md「模型与档位」表里这个阶段的一行，写进 `target`（`model` 与 `options` 里的 `effort`）。段不用 Agent 工具。会话里没有 `delegate_task`：请用户新开会话跑同一句 `task`，跑完回本会话说一声，再按第 3 条判断
+2. **交出**：用 T3 Code 的 `delegate_task`，`task` 写 `execute step {N} P{k}`，后面只接 git 与 step 文件里没有的补充说明；不设 `isolation`，模型与档位照 CLAUDE.md「模型与档位」表里这个阶段的一行，写进 `target`（`model` 与 `options` 里的 `effort`）。把返回的 `taskId` 与 `childThreadId` 连同交的是什么，追加进 scratchpad 里的一个文件（一行一个；之后用 `t3_thread_send` 回过话的，把新的 `taskId` 也记上）：续接时对话里找不到就读它。段不用 Agent 工具。会话里没有 `delegate_task`：请用户新开会话跑同一句 `task`，跑完回本会话说一声，再按第 3 条判断
 3. **子会话结束后按 git 判断结果**，不按它的消息：
    - `git log` 有这一段的 commit 且 `git status` 干净：做完，交下一段
    - 否则读它的最后一条消息（`task_status` 的 `summary`；`workState` 不是 `result_available` 就是还在跑，继续等），分三种：
