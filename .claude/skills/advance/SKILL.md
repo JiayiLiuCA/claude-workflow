@@ -7,7 +7,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 你是这个项目的总会话。目标：路线图上的 step 一个接一个做下去，用户只在 step 的会话问他、请他验收时出现。你只做三件事：按路线图与 git 判断做到哪了；给下一件事开一个会话；告诉用户哪个会话在等他。plan、写代码、审查、收尾都在 step 的会话里按各自的 skill 做，本 skill 不改它们的做法：不用总会话时，用户照旧自己开会话跑 `/plan-step`、`/execute-step`。
 
-这一轮的要求：`$ARGUMENTS`（为空则没有；「接替总会话…」一行是上一个总会话写的，不算要求）。写进状态文件的 `standing`，之后各轮都照它办，直到用户改口。
+这一轮的要求：`$ARGUMENTS`（为空则没有）。写进状态文件的 `standing`，之后各轮都照它办，直到用户改口。
 
 **续接**（resume / compact / 清空前文后重新调用）：状态都在 `.claude/advance.json` 与 git 里，从第零步做起。
 
@@ -21,7 +21,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 ## 状态文件
 
-`.claude/advance.json`，不进 git，各阶段的 hook 都放行。本会话每次开会话、对账出变化后当场改它；step 的会话只读它。每次改之前重新读一遍，只改要改的字段，不照记忆整份写回：换新的那一会儿有两个会话在写它。
+`.claude/advance.json`，不进 git，各阶段的 hook 都放行。本会话每次开会话、对账出变化后当场改它；step 的会话只读它。每次改之前重新读一遍，只改要改的字段，不照记忆整份写回：用户在别的会话里接手总会话时，会有两个会话在写它。
 
 ~~~json
 {
@@ -39,7 +39,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 - `orchestrator`：step 的会话回报时往这个编号发
 - `retired`：以前的总会话。SessionStart 的 hook 凭它认出被接替的会话
-- `merged`：现在的总会话接手以来合并了几个 step，「换新」用
+- `merged`：上次压缩以来合并了几个 step，提醒用户压缩用
 - `standing`：用户对排工的长期要求
 - `pending`：用户要的小改动与路线图变更，等两个 step 之间再做
 - `threads`：本会话开出、还没做完的会话。`kind` 是 `plan`、`execute`、`roadmap` 或 `hotfix`（后两种没有 `step`）；`where` 是 `root`（项目文件夹）或 `worktree`（另一份代码副本，只有提前 plan）；`state` 是 `running` 或 `waiting`（在等用户，`for` 写等什么）。做完的一项删掉
@@ -52,8 +52,8 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 4. `git fetch origin`，照第一步第 1 条取路线图。`origin/main` 上没有 OVERVIEW、或输出里一行「- 状态：」都没有（还是骨架，没跑过 bootstrap）：停下，按 CLAUDE.md 的启动顺序告诉用户下一个该跑的命令。`git check-ignore -q .claude/advance.json` 不成立（项目的 `.gitignore` 没写它，状态文件会让 step 的会话以为工作树不干净）：停下，请用户先用 `/hotfix` 把 `.claude/advance.json` 加进 `.gitignore`
 5. 读 `.claude/advance.json`：
    - 没有：新建，`orchestrator` 写本会话的编号，`merged` 为 0，其余为空
-   - `orchestrator` 是本会话：接着做
-   - `orchestrator` 是别的会话，而这一轮是用户在本会话里调用的 `/advance`、或开头的消息写明接替总会话（上一个总会话换新时开出的本会话，它可能还没来得及改状态文件）：接手。把原来的编号加进 `retired`，`orchestrator` 改成本会话的编号，`merged` 归零，`threads` 照留
+   - `orchestrator` 是本会话：接着做。本 skill 走到这里是重新调用的（刚压缩、清空过前文或 resume），`merged` 归零
+   - `orchestrator` 是别的会话，而这一轮是用户在本会话里调用的 `/advance`：接手。把原来的编号加进 `retired`，`orchestrator` 改成本会话的编号，`merged` 归零，`threads` 照留
    - `orchestrator` 是别的会话的其余情形（被 step 会话的消息叫起来、resume / compact 后的续接、用户说了别的话）：本会话已被接替。收到的是 step 会话的消息就原样用 `t3_thread_send` 发给现在的总会话；告诉用户总会话换到了哪个会话（没有它的链接就给编号）；结束本轮，下面各步都不做
 
 **无 origin**：不 fetch，下文的 `origin/main` 都换成本地 `main`。
@@ -77,6 +77,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 3. `threads` 里每一项对上第 2 条，用 `t3_thread_read`（`limit` 1）看它最后一条消息。做完的删掉这一项：
    - plan 会话：step 的 plan 是已定稿或待定稿，它也回报过（刚 commit 还没回报的，它还要清标记、让出分支，等它回报）
    - execute 会话：step 已合并。每合并一个 step，`merged` 加一
+   - execute 会话回报了「已回滚」（验收时用户不收，本地已经没有 `feat/step-{NN}-*` 分支）：删掉这一项，`standing` 记一条「Step {N} 已回滚，等用户说怎么重做」；`threads` 里下一个 step 的 plan 会话也删掉（它的 plan 是照被回滚的代码写的，作废了），告诉用户
    - `roadmap` 与 `hotfix` 会话：回报过「做完了」或「没做成」；没做成的把原因告诉用户
    - 会话读不到了（被用户删了）：删掉这一项，告诉用户；它的 step 照 git 的状态接着排
 
@@ -87,7 +88,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 ## 第二步：开会话
 
-对完账，按下面的次序看，命中一条就照做，然后到第三步；一轮最多开一个在项目文件夹里干活的会话。`standing` 里用户说了不开的（「先别开新的」「做到 Step 12 为止」）照它办。
+对完账，按下面的次序看，命中一条就照做，然后到第三步；一轮最多开一个在项目文件夹里干活的会话。`standing` 里用户说了不开的（「先别开新的」「做到 Step 12 为止」）照它办；记着当前 step 已回滚、还在等用户说怎么重做的，同样不开。
 
 项目文件夹**有会话在用**（`threads` 里有 `where` 是 `root` 的一项）：
 
@@ -101,12 +102,11 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 确认后：
 
-3. `merged` 达到 5：按「换新」做
-4. 当前 step 的 plan 已定稿：开它的 **execute**。`pending` 里的事等它合并后再做：这时改路线图，改不到这份已经定稿的 plan。例外：路线图里它已经被标了「需重跑 plan」（用户在别处改过路线图）的不开，告诉用户这份 plan 要先重做，问是现在开 plan 会话重做（`plan step {N}`，第一行后面接「路线图改过，重做受影响的部分」），还是照现在的 plan 做；回答记进 `standing`，之后不再问
-5. `pending` 不为空，`threads` 里又没有当前 step 的 plan 会话：开第一条对应的 `roadmap` 或 `hotfix` 会话，开出后从 `pending` 删掉这一条。当前 step 的提前 plan 还在做的先照第 7 条等它：路线图在它定稿前后改，它都接不上
-6. 没有当前 step：路线图走完了，或下一个 milestone 还没拆出 step。告诉用户；要接着做，在本会话说一声拆哪个 milestone，按下文记进 `pending`
-7. 当前 step 的 plan 还没开始，或写到一半而用户让本会话接手：`threads` 里有它的 plan 会话（提前 plan 还在另一份代码副本里做）就等，没有就开它的 **plan**
-8. 当前 step 的 plan 是待定稿：开它的 **execute**，它开头会定稿（路线图里它被标了「需重跑 plan」的，定稿时会问用户）
+3. 当前 step 的 plan 已定稿：开它的 **execute**。`pending` 里的事等它合并后再做：这时改路线图，改不到这份已经定稿的 plan。例外：路线图里它已经被标了「需重跑 plan」（用户在别处改过路线图）的不开，告诉用户这份 plan 要先重做，问是现在开 plan 会话重做（`plan step {N}`，第一行后面接「路线图改过，重做受影响的部分」），还是照现在的 plan 做；回答记进 `standing`，之后不再问
+4. `pending` 不为空，`threads` 里又没有当前 step 的 plan 会话：开第一条对应的 `roadmap` 或 `hotfix` 会话，开出后从 `pending` 删掉这一条。当前 step 的提前 plan 还在做的先照第 6 条等它：路线图在它定稿前后改，它都接不上
+5. 没有当前 step：路线图走完了，或下一个 milestone 还没拆出 step。告诉用户；要接着做，在本会话说一声拆哪个 milestone，按下文记进 `pending`
+6. 当前 step 的 plan 还没开始，或写到一半而用户让本会话接手：`threads` 里有它的 plan 会话（提前 plan 还在另一份代码副本里做）就等，没有就开它的 **plan**
+7. 当前 step 的 plan 是待定稿：开它的 **execute**，它开头会定稿（路线图里它被标了「需重跑 plan」的，定稿时会问用户）
 
 **怎么开**：`t3_thread_launch`，只设下面四项，其余不设：
 
@@ -127,10 +127,10 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 每一轮结束前说一段，按 CLAUDE.md「沟通风格」的汇报顺序，用产品语言，没变化的不重复；说到某个会话一律用它的 `link`。
 
 1. 结论一句：现在做到哪个 step 的哪一步，有几件事等你
-2. 这一轮的变化：刚合并的（照那个会话回报里的一两句，写用户现在能做什么）、刚开的会话
+2. 这一轮的变化：刚合并的（照那个会话回报里的一两句，写用户现在能做什么）、刚回滚的（做出来的留在哪个分支、等你说怎么重做）、刚开的会话
 3. ⚠️ 卡住的 step 与原因
 4. ❓ 等你的：每个 `waiting` 的会话一行，写哪个 step、等你做什么。回答问题与验收的给会话链接，写明点进去直接说；等你合并 PR 的给 PR 地址（在那个会话的回报里），写明合并后回本会话说一声
-5. 👉 下一步；没有事等用户时写「不用管，有事我会说」
+5. 👉 下一步；没有事等用户时写「不用管，有事我会说」。该提醒压缩时（见「压缩」）加在这里
 
 说完结束本轮，等 step 会话的回报或用户说话。不轮询，不定时自己醒来。
 
@@ -138,19 +138,13 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 - **问进度、说 PR 合并了、说某件事做完了**：做第一步，照第二、三步往下
 - **回答某个 step 的问题、提验收意见、说「功能可以了」**：不转达。告诉用户去那个会话说，给链接
+- **回滚过的 step 怎么重做**：用户说了哪里偏了、这次要怎样，从 `standing` 删掉那一条，照第二步开它的 plan，用户的话接在 `message` 第一行后面；要先改它的范围的记进 `pending`
 - **排工的要求**（做到哪为止、先别开新的、接着开、某个 step 的特殊关注点或代码审查档位）：改 `standing`，再从第一步做
 - **新需求、调顺序、拆 milestone、小改动**：记进 `pending`，一条写成 `roadmap：<原话>` 或 `hotfix：<原话>`（够不够得上 hotfix，由那个会话按 `/hotfix` 的适用判据定）。告诉用户它什么时候做：项目文件夹空着、当前 step 既没有定稿的 plan 也没有正在写的 plan，这一轮就开；否则排在当前 step 合并之后。用户等不了的，请他自己在另一份代码副本里开会话跑
 
-## 换新
+## 压缩
 
-本会话一直开着，context 会越积越多。`merged` 达到 5、项目文件夹又空着时（第二步第 3 条），不再开 step，换一个新的总会话：
-
-1. `t3_thread_launch`：`title` 写 `总会话`；`message` 两行，`/advance` 与 `接替总会话 <本会话的编号>：状态在 .claude/advance.json`；`modelSelection` 用表里总会话一行；`workspaceStrategy` 是 `{"type": "root"}`
-2. 把状态文件的 `orchestrator` 改成新会话的 `threadId`，本会话的编号加进 `retired`，`merged` 归零：之后的回报直接发到新会话。新会话已经先改过的不用再改
-3. 告诉用户总会话换到了哪个会话（给链接），之后在那边说话；结束本轮
-4. 之后再被叫起来，按第零步第 5 条最后一种情形处理
-
-还在另一份代码副本里做的提前 plan 不受影响：它回报时从状态文件取新的编号。5 这个数只由用户改。
+本会话一直开着，context 会越积越多；本会话看不到自己用了多少，由用户来压缩。`merged` 达到 5 之后，每合并一个 step，在第三步的 👉 里提一句：已经连着做完几个 step，建议现在在本会话里 `/compact`。会话编号不变，step 会话的回报照样收得到；压缩后 SessionStart 的 hook 提示重新调用 `/advance`，从状态文件与 git 接上，`merged` 归零。不因为用户没压缩而停下开会话。5 这个数只由用户改。
 
 ## 没有 T3 Code 时
 

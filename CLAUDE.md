@@ -48,7 +48,7 @@
 | `/tech-stack` | 按产品说明与设计稿定技术方案，写 `docs/brief/TECH.md` |
 | `/bootstrap` | 项目启动：读上面三份（缺的补问），实例化文档、rules、CI 与 Step 0 plan（仅一次） |
 | `/plan-step N` | 先读代码、写完 step 文件的 Plan 节，再把要用户定的事一次问完、写进决议，没有要问的直接定稿、不等确认；路线图写明要先讨论的 step 先问再写。含路线图对齐闸门。上一个 step 审查做完、还没合并时可以提前 plan（在另一份代码副本里），合并后由 execute 开头定稿 |
-| `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段依次交给子会话（分了段的 step，每段提交前先做一次测试检查），写完把审查交给子会话（范围审查与测试检查 → 修 → 代码审查 → 修 → 对这批修改再审一轮 → 修 → 需要时安全审查 → 修；原先要问用户的小事按推荐定、验收时列出），之后 push 跑 CI，通过后请用户验收；用户要改的主会话当场改，对这批修改再审一轮、重跑 CI；验收通过后把 close 交给子会话。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
+| `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段依次交给子会话（分了段的 step，每段提交前先做一次测试检查），写完把审查交给子会话（范围审查与测试检查 → 修 → 代码审查 → 修 → 对这批修改再审一轮 → 修 → 需要时安全审查 → 修；原先要问用户的小事按推荐定、验收时列出），之后 push 跑 CI，通过后请用户验收；用户要改的主会话当场改，对这批修改再审一轮、重跑 CI；当场改不了的大改动，大体能用的排成后面的 step，整体偏离太大的回滚（不合并，分支留底，重新 plan）；验收通过后把 close 交给子会话。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
 | `/close-step N` | 把本 step 的信息写到消费点，校验路线图，写实录，确认 CI 通过后建 PR 并合并。由 execute 主会话交给子会话，也可手动跑 |
 | `/hotfix <描述>` | 小改动快速通道，判据见 skill |
 | `/advance` | 总会话（可选，要在 T3 Code 里用）：按路线图把下一个 step 的 plan、execute 各开成一个会话，做完接着开下一个；当前 step 等验收时提前开下一个 step 的 plan。哪个会话在等用户，就告诉用户去那个会话说。只排工，不碰代码、不切分支。不用它时照旧自己开会话跑各阶段 |
@@ -77,7 +77,7 @@ Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答�
 
 ## Git 约定
 
-- 每个 step 一个分支 `feat/step-NN-<slug>`（NN 补零到两位；中途插入的 step 带字母后缀，如 `feat/step-10a-<slug>`、`Step 10a Plan: …`），plan 开始时 `git fetch origin` 后从 `origin/main` 创建；上一个 step 有 `Step N Execute: review fixes（代码审查）` 的 commit（代码写完并审查过）、PR 还没 merge 时，可以在另一份代码副本里从它的本地分支创建、提前 plan，标题带（待定稿）先 commit，merge 后补进上一个 step 后来的改动再定稿；execute 只在上一个 step merge 后开始；execute 审查后合入最新 `origin/main` 再 push，CI 在 step 分支上跑，通过后用户验收；close 开始时再合一次，CI 通过后建 PR 合回 main，merge 后可选打 tag `step-NN`
+- 每个 step 一个分支 `feat/step-NN-<slug>`（NN 补零到两位；中途插入的 step 带字母后缀，如 `feat/step-10a-<slug>`、`Step 10a Plan: …`），plan 开始时 `git fetch origin` 后从 `origin/main` 创建；上一个 step 有 `Step N Execute: review fixes（代码审查）` 的 commit（代码写完并审查过）、PR 还没 merge 时，可以在另一份代码副本里从它的本地分支创建、提前 plan，标题带（待定稿）先 commit，merge 后补进上一个 step 后来的改动再定稿；execute 只在上一个 step merge 后开始；execute 审查后合入最新 `origin/main` 再 push，CI 在 step 分支上跑，通过后用户验收；close 开始时再合一次，CI 通过后建 PR 合回 main，merge 后可选打 tag `step-NN`；验收时回滚的 step，分支改名为 `attempt/step-NN-<slug>` 留底，不合并
 - 比较与同步一律以 `origin/main` 为基准：PR 在 GitHub 上 merge 后本地 main 不会自动更新
 - **自动合并**：已许可。CI 通过的 PR 由 Claude 用 `gh pr merge --merge` 合并，不等用户点；用户已经验收过的才会走到这一步。删掉这一行，就改回每个 PR 由用户自己合并
 - 阶段 commit：`Step N Plan|Execute|Close: <标题>`，execute 的各段加 `（Pk）`，不分段的是 `（P1）`；execute 正文固定四段：偏离 / 临场决策 / 遗留 / 验收

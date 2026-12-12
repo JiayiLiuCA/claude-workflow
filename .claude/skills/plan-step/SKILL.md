@@ -37,6 +37,7 @@ ARCHITECTURE 已自动加载，不用再读。局部规则在读写其 `paths` �
 3. 相关代码：先用系统地图找到涉及的功能目录，再读其中的 model / migration / 路由 / 组件 / service。想了解既有行为先搜测试名。域笔记在读到对应功能的代码时自动加载；plan 要推翻其中的规则须在 Plan 里明写
 4. 涉及前端时：`docs/design-reference/README.md` 页面对照表里本 step 涉及的页面稿；没有对照表的按前端代码规范「设计稿」一节找。页面没有设计稿（列在「未覆盖」或表里没有）时，Plan 写明按已有组件与样式做，视觉留给 step 验收的 [手动] 审美项。要新增组件库里没有的公用组件，在「范围内」列出，execute 收尾时加进设计稿的组件库
 5. 提前 plan 时：Step M 的代码与域笔记已在分支上，但用户可能还没验收（验收时的修改会在定稿时补进来），它也还没收尾，留给本 step 的提醒还没写进前置提示文件。读它的 commit 正文（`git log --no-merges --format='%h %s%n%b' origin/main..HEAD`），其中「遗留」「临场决策」里和本 step 有关的当作前置提示
+6. 本地有 `attempt/step-{NN}-*` 分支时（这个 step 做过一次，验收时用户不收、回滚了）：读它上面原来的 step 文件（`git show <分支>:docs/planning/STEPS/{NN}-<slug>.md`）与 commit 正文，对照用户这次说的哪里偏了，写新的 Plan。那个分支上的代码只作参考，不取回
 
 不读历史 step 文件。
 
