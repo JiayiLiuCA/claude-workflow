@@ -21,8 +21,8 @@ arguments: [step]
 1. `git fetch origin`。当前分支是别的 step 的分支、且还没合入 origin/main（`git merge-base --is-ancestor HEAD origin/main` 不成立）：这个文件夹正被那个 step 用着（审查或收尾可能正在跑），停下，告诉用户要在另一份代码副本（git worktree）里开新会话跑同一句；用户让你代开、会话里又有 T3 Code 开线程的工具时，从 origin/main 开一个 worktree 新线程（不从 step 分支开：那里的 skill 与 hook 可能是旧的），任务写同一句；没有这类工具请用户自己开
 2. 分支 `feat/step-{NN}-<slug>` 已存在：切过去；它检出在别的工作树里（`git worktree list`）时停下，告诉用户 plan 在那份代码副本里接着做。不存在：数 `git show origin/main:docs/planning/OVERVIEW.md` 的路线图里 Step {N} 前面还有几个 step 条目：
    - **没有**：从 `origin/main` 创建。
-   - **只有一个**（记为 Step M），且本地 Step M 的分支（`git branch --list 'feat/step-{MM}-*'`；匹配到多个时取检出在某个工作树里的那个，仍定不了停下问用户）上有 `Step {M} Execute: 验收通过` 或 `Step {M} Execute: review fixes（范围与测试）` 的 commit（审查只在用户验收后开始；用户手动跑审查时没有「验收通过」）：Step M 用户已验收、还没合并，可以**提前 plan**：从 Step M 的本地分支创建，再 `git merge origin/main` 带进 main 上的流程改动。
-   - **其余**：停下。Step {N} 条目不存在：提示先用 `/roadmap` 拆出。只有一个但这两种 commit 都没有：告诉用户 Step M 停在哪（它分支上最新的 commit 标题），要等用户验收通过才能开始。不止一个：上一个 step 还没合并或顺序变了，问用户。
+   - **只有一个**（记为 Step M），且本地 Step M 的分支（`git branch --list 'feat/step-{MM}-*'`；匹配到多个时取检出在某个工作树里的那个，仍定不了停下问用户）上有 `Step {M} Execute: review fixes（代码审查）` 的 commit：Step M 的代码写完并审查过了、在等用户验收或合并，可以**提前 plan**：从 Step M 的本地分支创建，再 `git merge origin/main` 带进 main 上的流程改动。
+   - **其余**：停下。Step {N} 条目不存在：提示先用 `/roadmap` 拆出。只有一个但没有这个 commit：告诉用户 Step M 停在哪（它分支上最新的 commit 标题），要等它的代码写完并审查过才能开始。不止一个：上一个 step 还没合并或顺序变了，问用户。
 
    分支名 slug 为本 step 主题的 kebab-case 短词。下文「提前 plan」指本分支上有还没合并的上一个 step 的 commit（`git log --format=%s origin/main..HEAD` 里有不是 `Step {N} ` 开头的 step commit），续接时同样这样判断。
 3. 用 Bash 执行 `printf 'plan' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
@@ -35,7 +35,7 @@ ARCHITECTURE 已自动加载，不用再读。局部规则在读写其 `paths` �
 2. step 文件的「决议」节（如有：上次中断或重跑 plan 时留下的）：plan 必须遵守
 3. 相关代码：先用系统地图找到涉及的功能目录，再读其中的 model / migration / 路由 / 组件 / service。想了解既有行为先搜测试名。域笔记在读到对应功能的代码时自动加载；plan 要推翻其中的规则须在 Plan 里明写
 4. 涉及前端时：`docs/design-reference/README.md` 页面对照表里本 step 涉及的页面稿；没有对照表的按前端代码规范「设计稿」一节找。页面没有设计稿（列在「未覆盖」或表里没有）时，Plan 写明按已有组件与样式做，视觉留给 step 验收的 [手动] 审美项。要新增组件库里没有的公用组件，在「范围内」列出，execute 收尾时加进设计稿的组件库
-5. 提前 plan 时：Step M 的代码与域笔记已在分支上，但它还没收尾，留给本 step 的提醒还没写进前置提示文件。读它的 commit 正文（`git log --no-merges --format='%h %s%n%b' origin/main..HEAD`），其中「遗留」「临场决策」里和本 step 有关的当作前置提示
+5. 提前 plan 时：Step M 的代码与域笔记已在分支上，但用户可能还没验收（验收时的修改会在定稿时补进来），它也还没收尾，留给本 step 的提醒还没写进前置提示文件。读它的 commit 正文（`git log --no-merges --format='%h %s%n%b' origin/main..HEAD`），其中「遗留」「临场决策」里和本 step 有关的当作前置提示
 
 不读历史 step 文件。
 
@@ -167,7 +167,7 @@ close 的清单，没有写「无」：系统地图的变化（新功能、依�
 **定稿**：
 
 1. 写入阶段标记（同第零步第 3 条；续接或被交出时它可能不在）
-2. `git log --no-merges --format='%h %s%n%b' HEAD..origin/main` 有内容时（本分支开出来以后 main 上新进来的：提前 plan 时是 Step M 验收之后的审查修改、CI 修复与收尾，另有流程改动），读完再 `git merge origin/main`；冲突只会在文档上，按两边的意思合并，合不出停下问用户。对照这些变化核对 Plan：前置提示文件里「整个 milestone」与 Step {N} 两节（收尾写进的，尤其「plan 须纳入」）、路线图里 Step {N} 条目（被改的目标、范围、状态）、ARCHITECTURE 与 `.claude/rules/` 的变化、审查与 CI 改到的本 Plan 依赖的代码。要跟着改的改进 Plan，再做第四步路线图对齐与第五步「写完核对」；要用户定的（会改变 Plan 形状：范围、契约、schema、方案）、收尾把本 step 标了「需重跑 plan」的，问用户
+2. `git log --no-merges --format='%h %s%n%b' HEAD..origin/main` 有内容时（本分支开出来以后 main 上新进来的：提前 plan 时是 Step M 验收时的修改、对这些修改的复审、CI 修复与收尾，另有流程改动），读完再 `git merge origin/main`；冲突只会在文档上，按两边的意思合并，合不出停下问用户。对照这些变化核对 Plan：前置提示文件里「整个 milestone」与 Step {N} 两节（收尾写进的，尤其「plan 须纳入」）、路线图里 Step {N} 条目（被改的目标、范围、状态）、ARCHITECTURE 与 `.claude/rules/` 的变化、审查与 CI 改到的本 Plan 依赖的代码。要跟着改的改进 Plan，再做第四步路线图对齐与第五步「写完核对」；要用户定的（会改变 Plan 形状：范围、契约、schema、方案）、收尾把本 step 标了「需重跑 plan」的，问用户
 3. Plan 节末尾有「定稿时改」小节的：照做，做完删掉这一节
 4. 拍板了路线图变更：先改路线图
 5. 路线图中 Step {N} 条目的状态改为「plan 已定稿」
