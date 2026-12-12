@@ -57,7 +57,7 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 - 开头一句话定位
 - **不做**：定位句下一行，取第一步第 4 项，每条带半句原因；没有写「暂无」
 - **已有功能**：新项目保留「尚无」；已有项目每个功能写两三句现状，只用产品语言，不写目录
-- **路线图**：按「路线图」开头的规则起草：Step 0 在前，之后列出全部 milestone（按产品优先级与技术依赖排序），只把 Milestone 1 里说得清的部分拆成 step，其余进各 milestone 的「待拆」；Milestone 1 状态「进行中」，其余 milestone 与所有 step 都是「未开始」。标题后标 DRAFT 待用户 review
+- **路线图**：按「路线图」开头的规则起草：Step 0 在前，之后列出全部 milestone（按产品优先级与技术依赖排序），只把 Milestone 1 里说得清的部分拆成 step，其余进各 milestone 的「待拆」；Milestone 1 状态「进行中」，其余 milestone 与所有 step 都是「未开始」。写 plan 之前要先和用户讨论才写得出来的 step，条目写「先讨论」一行。标题后标 DRAFT 待用户 review
 - **待决**：所有未定选型与开放问题，含 PRODUCT、TECH「待定」里仍未解决的
 
 已有项目不要为现有代码批量写域笔记：域笔记随后续 step 在碰到的目录里长出来。
@@ -110,7 +110,7 @@ brief / PRD 与 `docs/brief/` 下的 PRODUCT、TECH **不复制进 `docs/plannin
 
 - app 能启动，走通一次端到端调用（如前端调后端 ping / CLI 跑通空命令）
 - DB 初始化 + migration 机制就位（如适用）
-- 测试基础设施就位：单测与 API 测试框架各跑通一个用例；有 UI 时 e2e 框架跑通一个打开首页的用例，并能把截图存到 `.claude/verify/`；CI 全部跑，且推 step 分支就触发（execute 末尾 `bash scripts/ci-wait.sh` 等得到这一轮的结果；无 origin 的项目这半句留到有 origin 后验）。后续每个 step 的验收默认写成这些框架里的测试
+- 测试基础设施就位：单测与 API 测试框架各跑通一个用例；有 UI 时 e2e 框架跑通一个打开首页的用例，并能把截图存到 `.claude/verify/`；CI 全部跑，且推 step 分支就触发（execute 审查之后 `bash scripts/ci-wait.sh` 等得到这一轮的结果；无 origin 的项目这半句留到有 origin 后验）。后续每个 step 的验收默认写成这些框架里的测试
 - design tokens 落进样式系统（如适用）：`/design-draft` 产出的按 TECH「样式系统」接入 `tokens.css`
 - 「待决」中标「Step 0 决定」的选型在 Plan 中定下并写明理由
 

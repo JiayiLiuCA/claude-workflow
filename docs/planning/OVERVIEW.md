@@ -27,9 +27,10 @@ Step 0 在前，之后按顺序列全部 milestone，已完成的也保留。mil
 - 目标：用户能观察到的变化，一句话
 - 范围：要点
 - 依赖：Step M / 无
+- 先讨论：写 plan 之前要先和用户讨论的事；没有就不写这一行
 - 状态：未开始 / plan 已定稿 / 需重跑 plan
 
-之前的 step 留给后面的事（前置提示）不写在这里：写进该 milestone 的前置提示文件 `MILESTONES/MM-<slug>.md`，plan 与 roadmap 读它。
+之前的 step 留给后面的事（前置提示）、用户对这个 step 已经定过的事与明确不做的事不写在这里：写进该 milestone 的前置提示文件 `MILESTONES/MM-<slug>.md` 里它的小节，用户定的标「用户定」，plan 与 roadmap 读它。
 
 milestone 完成后只留标题、目标与状态，其余行删去，它的前置提示文件也删；它下面的 step 在各自 close 时已移到「已完成」表。 -->
 
