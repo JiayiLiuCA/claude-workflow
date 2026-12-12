@@ -1,6 +1,6 @@
 ---
 name: close-step
-description: Close 阶段：Step N 审查做完、CI 通过后，把 execute 的 commit 正文与 Plan「文档影响」写到将来会被读到的地方（系统地图、路线图、前置提示、待决、架构规则、域笔记、已有功能），校验路线图，在 step 文件追加实录并建 PR。
+description: Close 阶段：Step N 审查做完、CI 通过后，把 execute 的 commit 正文与 Plan「文档影响」写到将来会被读到的地方（系统地图、路线图、前置提示、待决、架构规则、域笔记、已有功能），校验路线图，在 step 文件追加实录，建 PR 并合并。
 when_to_use: execute 主会话在 CI 通过后交给子会话（task 为 "close step N"）；用户输入 "close step N"（可附 Execute 之外手动变更的说明）或 /close-step N 时同样执行。
 argument-hint: "N [Execute 之外的手动变更说明]"
 arguments: [step]
@@ -87,7 +87,7 @@ arguments: [step]
 # 第七步：收尾
 
 1. commit：`Step {N} Close: <标题>`；正文写路线图变更原因（如有）与压缩的删除与合并清单（如有）
-2. 无 origin：跳过本条与第 3 条，停下，把第 3 条 PR 正文的内容写成给用户的消息，经用户确认后在本地把分支 merge 进 main，再做第 4 条起的各条。有 origin：`git push`，后台运行 `bash scripts/ci-wait.sh`（Bash 的 `run_in_background`，`timeout` 3600000）等它退出，确认这份代码的 CI 通过。退出码 1、2 或超时：停下，照脚本打印的原因写明（CI 没过、没找到 run、取不到 run 列表或还在排队），附 run 地址；close 不改代码，由 execute 主会话或用户修好后叫回来
+2. 无 origin：跳过本条与第 3、4 条。根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，直接在本地把分支 merge 进 main；没有时停下，把第 3 条 PR 正文的内容写成给用户的消息，经用户确认后再 merge。之后做第 5 条起的各条。有 origin：`git push`，后台运行 `bash scripts/ci-wait.sh`（Bash 的 `run_in_background`，`timeout` 3600000）等它退出，确认这份代码的 CI 通过。退出码 1、2 或超时：停下，照脚本打印的原因写明（CI 没过、没找到 run、取不到 run 列表或还在排队），附 run 地址；close 不改代码，由 execute 主会话或用户修好后叫回来
 3. `gh pr create`，不等用户确认。标题 `Step {N}: <标题>`；正文写给要核对这次改动的人，用产品语言，分段与 CLAUDE.md「沟通风格」的汇报顺序一致，没有内容的段不写，不重复 commit 清单：
 
    ~~~markdown
@@ -119,6 +119,7 @@ arguments: [step]
    ~~~
 
    「用户能看到什么不同」取自 Plan「目标」与第四步写进「已有功能」的内容；「和计划不一样的地方」取自 commit 正文「偏离」，本 step 引起的路线图调整也写在这里；「✅ 验收」「遗留」取自 commit 正文「验收」「遗留」；「收尾时定的」取自第二步「出过的错」与第五步；「👀 建议重点看」列 review 修复过的、验收时用户要求改过的、`review fixes（代码审查）` 之后没有经过审查的 commit、改了数据格式或会删数据的地方。
-4. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
-5. 清空截图目录：`find "$(git rev-parse --show-toplevel)/.claude/verify" -mindepth 1 -delete 2>/dev/null || true`（目录不存在时跳过）。里面的审美截图与一次性实测产物到这里已用完，目录本身保留
-6. 按 CLAUDE.md「沟通风格」的汇报顺序输出总结：结论一句（Step {N} 收尾完成，附 PR 链接；无 origin 时写已合进本地 main）；这个 step 给用户带来了什么；路线图有无调整；⚠️ 合并风险，同 PR 正文；👀 只列 `review fixes（代码审查）` 之后没有经过审查的 commit，`[过目]` 与 `[代定]` 条目已由 execute 主会话在验收与审查汇报时逐条列给用户或只报条数，不列，也不算进结论里等用户处理的事；👉 下一步建议（下一个 step 的 `/plan-step`，或按第四步先 `/roadmap`；下一个 step 已提前 plan 的，即本地有它的分支、最新的 Plan commit 以「（待定稿）」结尾，改为 PR merge 后在原来的项目文件夹里开新会话跑 `/execute-step`，开头自动定稿），PR merge 后可选在 main 打 tag `step-{NN}`
+4. **合并**：根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，执行 `gh pr merge --merge`（不带 `--admin`），再用 `gh pr view --json state --jq .state` 确认是 `MERGED`。合并不了（有冲突、被分支保护拒绝）：停下，照 GitHub 的报错写明；main 设了必过的检查而只改文档的提交没有检查结果时会被拒，办法见 README「定制」。没有那一行：不合并，总结里写明 PR 等用户合并
+5. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
+6. 清空截图目录：`find "$(git rev-parse --show-toplevel)/.claude/verify" -mindepth 1 -delete 2>/dev/null || true`（目录不存在时跳过）。里面的审美截图与一次性实测产物到这里已用完，目录本身保留
+7. 按 CLAUDE.md「沟通风格」的汇报顺序输出总结：结论一句（Step {N} 收尾完成并已合并，附 PR 链接；没有自动合并许可的写 PR 等用户合并；无 origin 时写已合进本地 main）；这个 step 给用户带来了什么；路线图有无调整；⚠️ 合并风险，同 PR 正文；👀 只列 `review fixes（代码审查）` 之后没有经过审查的 commit，`[过目]` 与 `[代定]` 条目已由 execute 主会话在验收与审查汇报时逐条列给用户或只报条数，不列，也不算进结论里等用户处理的事；👉 下一步建议（下一个 step 的 `/plan-step`，或按第四步先 `/roadmap`；下一个 step 已提前 plan 的，即本地有它的分支、最新的 Plan commit 以「（待定稿）」结尾，改为 PR merge 后在原来的项目文件夹里开新会话跑 `/execute-step`，开头自动定稿），PR merge 后可选在 main 打 tag `step-{NN}`

@@ -143,7 +143,7 @@ arguments: [step, segment]
 ## 第六步：交出收尾
 
 1. 同第一步第 1、2 条交出，`task` 只写两行：`close step {N}` 与 `本任务按 skill 在压缩文档后派只读 subagent 核对`。没有 `delegate_task` 时用户跑完后按下一条判断
-2. 子会话结束后看 `gh pr view --json url,state`：有 PR 即做完。没有则读它的最后一条消息：报 CI 没过、没找到或超时的（没过多半是它合入 main 时带进了代码），按第五步第 3 条处理，通过后用 `t3_thread_send` 让它接着做；其余停下的（合入 main 有冲突、路线图涉及取舍、execute 的 commit 不齐），同第一步第 3 条转给用户并把答复发回
+2. 子会话结束后看 `gh pr view --json url,state`：`state` 是 `MERGED` 即做完；PR 开着、它的最后一条消息写的是没有自动合并的许可，也算做完，汇报里写明 PR 等用户合并。其余读它的最后一条消息：报 CI 没过、没找到或超时的（没过多半是它合入 main 时带进了代码），按第五步第 3 条处理，通过后用 `t3_thread_send` 让它接着做；其余停下的（合入 main 有冲突、路线图涉及取舍、execute 的 commit 不齐、合并被拒），同第一步第 3 条转给用户并把答复发回
 3. 把它最后一条消息的总结转给用户，附 PR 链接（无 origin 时没有）
 
 # 段

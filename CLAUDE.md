@@ -49,7 +49,7 @@
 | `/bootstrap` | 项目启动：读上面三份（缺的补问），实例化文档、rules、CI 与 Step 0 plan（仅一次） |
 | `/plan-step N` | 有需要拍板的先分轮问清、写进决议，再写 step 文件的 Plan 节；含路线图对齐闸门。上一个 step 用户验收通过、还没合并时可以提前 plan（在另一份代码副本里），合并后由 execute 开头定稿 |
 | `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段依次交给子会话（分了段的 step，每段提交前先做一次测试检查），写完请用户验收，再把审查交给子会话（范围审查与测试检查 → 修 → 代码审查 → 修 → 对这批修改再审一轮 → 修 → 需要时安全审查 → 修；原先要问用户的小事按推荐定、事后列出），有要用户看的等过目，之后 push 跑 CI，通过后把 close 交给子会话。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
-| `/close-step N` | 把本 step 的信息写到消费点，校验路线图，写实录，确认 CI 通过后建 PR。由 execute 主会话交给子会话，也可手动跑 |
+| `/close-step N` | 把本 step 的信息写到消费点，校验路线图，写实录，确认 CI 通过后建 PR 并合并。由 execute 主会话交给子会话，也可手动跑 |
 | `/hotfix <描述>` | 小改动快速通道，判据见 skill |
 | `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a） |
 
@@ -63,9 +63,10 @@ Execute 的权威输入是 step 文件，不是对话：plan 的 review 结论�
 
 - 每个 step 一个分支 `feat/step-NN-<slug>`（NN 补零到两位；中途插入的 step 带字母后缀，如 `feat/step-10a-<slug>`、`Step 10a Plan: …`），plan 开始时 `git fetch origin` 后从 `origin/main` 创建；上一个 step 有 `Step N Execute: 验收通过`（或已开始审查）的 commit、PR 还没 merge 时，可以在另一份代码副本里从它的本地分支创建、提前 plan，标题带（待定稿）先 commit，merge 后补进上一个 step 后来的改动再定稿；execute 只在上一个 step merge 后开始；execute 审查后合入最新 `origin/main` 再 push，CI 在 step 分支上跑；close 开始时再合一次，CI 通过后建 PR 合回 main，merge 后可选打 tag `step-NN`
 - 比较与同步一律以 `origin/main` 为基准：PR 在 GitHub 上 merge 后本地 main 不会自动更新
+- **自动合并**：已许可。CI 通过的 PR 由 Claude 用 `gh pr merge --merge` 合并，不等用户点；用户已经验收过的才会走到这一步。删掉这一行，就改回每个 PR 由用户自己合并
 - 阶段 commit：`Step N Plan|Execute|Close: <标题>`，execute 的各段加 `（Pk）`，不分段的是 `（P1）`；execute 正文固定四段：偏离 / 临场决策 / 遗留 / 验收
 - 其他：`Product: …`、`Design: …`、`Tech: …`、`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`、`Workflow: …`（改流程与说明文件本身：`.claude/` 下的 skills、hooks、rules 与本文件，以及整理 planning 文档与域笔记），默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR）。改了路线图的 commit，正文写原因
-- 还没有 origin 时：跳过同步、push、等 CI 与建 PR，各 skill 里的 `origin/main` 换成本地 `main`；close 经用户确认后在本地把分支 merge 进 main
+- 还没有 origin 时：跳过同步、push、等 CI 与建 PR，各 skill 里的 `origin/main` 换成本地 `main`；close 在本地把分支 merge 进 main（没有上面「自动合并」那一行时先经用户确认）
 
 ## 项目架构（自动导入）
 
