@@ -88,13 +88,13 @@ arguments: [step, segment]
 ## 第零步：进度
 
 1. **分支**：不在 `feat/step-{NN}-*` 上时（提前 plan 的 step，plan 是在另开的代码副本里做的），`git fetch origin` 后满足下面几条就 `git switch` 过去，否则停下告诉用户：该分支在本地存在、没有检出在别的工作树里（`git worktree list`）、`git status` 干净、当前分支是 main 或已合入 origin/main（`git merge-base --is-ancestor HEAD origin/main`）
-2. **提前 plan 的定稿**：最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾时，plan 还差定稿。origin/main 的路线图里 Step {N} 前面还有条目（上一个 step 还没合并）：停下，告诉用户合并后再跑。否则同第一步第 1、2 条交出，`task` 写 `plan step {N} 定稿`，模型与档位用表里 plan 那一行；子会话结束后有不带「（待定稿）」的 `Step {N} Plan:` commit、`git status` 干净即做完，否则同第一步第 3 条处理
-3. `git stash list` 里有本 step 大偏离时暂存的代码：不在本会话里取（交出前工作树要干净）。交出接着做的那一段时，在 `task` 的补充说明里写明 stash 名，由那一段照修订后的 Plan 定取回还是重写。暂存之后还没有 `Step {N} Plan: 修订` 的 commit（`git log --format=%s 'stash@{n}^..HEAD'` 里没有）：用户还没选定改法，或修订没做完，不重新交出这一段，从第一步第 3 条「大偏离」那一条接着做；对话摘要里找不到当时摆出的几个改法时，不带 stash 名重新交出这一段，让它再报一次
+2. **提前 plan 的定稿**：最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾时，plan 还差定稿。origin/main 的路线图里 Step {N} 前面还有条目（上一个 step 还没合并）：停下，告诉用户合并后再跑。否则（已经交出过的按第 6 条）同第一步第 1、2 条交出，`task` 写 `plan step {N} 定稿`，模型与档位用表里 plan 那一行；子会话结束后有不带「（待定稿）」的 `Step {N} Plan:` commit、`git status` 干净即做完，否则同第一步第 3 条处理
+3. `git stash list` 里有本 step 大偏离时暂存的代码：不在本会话里取（交出前工作树要干净）。交出接着做的那一段时，在 `task` 的补充说明里写明 stash 名，由那一段照修订后的 Plan 定取回还是重写。暂存之后还没有 `Step {N} Plan: 修订` 的 commit（`git log --format=%s 'stash@{n}^..HEAD'` 里没有）：不重新交出这一段。修订已经交出的按第 6 条；还没交出的是用户还没选定改法，从第一步第 3 条「大偏离」那一条接着做。当时摆出的几个改法对话摘要里找不到时，用 `execute-step-{NN}-tasks.txt` 里那一段的 `childThreadId` 读它的最后一条消息（`t3_thread_read`），读不到再不带 stash 名重新交出这一段，让它再报一次
 4. step 文件完整阅读（决议 + Plan）。段取自 Plan「执行分段」，没有该小节时只有 P1
 5. **按 git 定位**：`git log --format='%h %s' <base>..HEAD`，从第一件没做完的事接着做：标题带（P{k}）的段已做完；有 `review fixes（代码审查）` 的审查已做完；有 `Step {N} Execute: 验收通过` 的验收已做完，从第六步接着做；`gh pr view --json state` 是 `MERGED` 的收尾已做完（没有自动合并许可时是 PR 开着）
-6. **那件事已经交出过的，不重新交出**（plan 的定稿与修订、各段、审查、收尾都一样）。怎么认：scratchpad 的那个文件或对话摘要里记着它的 `taskId`；或工作树有阶段标记，而第 5 条定位到的那件事是交给子会话做的（`plan` 是定稿或修订的，各段与审查没做完时的 `execute` 是那一段或审查的，已有 `验收通过` 时的 `close` 是收尾的）。标记只说明这件事归一个子会话，不说明它还在跑：停下问问题、过不了放行门的子会话都留着标记。用 `task_status` 查：`workState` 不是 `result_available` 的还在跑，接着等它；已经停下的，按交出它的那一步的「子会话结束后」处理（先按 git 判断，没做完读它的最后一条消息）。查不了（哪里都找不到 `taskId`）：问用户那个会话停在哪。标记是 `close` 而还没有 `验收通过` commit：是用户提前手动跑 `/close-step` 留下的，不是在跑的收尾，告诉用户，等他确认后清掉
+6. **那件事已经交出过的，不重新交出**（plan 的定稿与修订、各段、审查、收尾都一样）。怎么认：scratchpad 的那个文件或对话摘要里记着它的 `taskId`；或工作树有阶段标记，而第 5 条定位到的那件事是交给子会话做的（`plan` 是定稿或修订的，各段与审查没做完时的 `execute` 是那一段或审查的，已有 `验收通过` 时的 `close` 是收尾的）。标记只说明这件事归一个子会话，不说明它还在跑：停下问问题、过不了放行门的子会话都留着标记。用 `task_status` 查：`workState` 不是 `result_available` 的还在跑，接着等它；已经停下的，按交出它的那一步的「子会话结束后」处理（先按 git 判断，没做完读它的最后一条消息）。例外：停在大偏离的那一段，之后已有 `Step {N} Plan: 修订` commit 的，照第 3 条重新交出，不再读它那条大偏离的消息。查不了（哪里都找不到 `taskId`）：问用户那个会话停在哪。标记是 `close` 而还没有 `验收通过` commit：是用户提前手动跑 `/close-step` 留下的，不是在跑的收尾，告诉用户，等他确认后清掉
 7. **审查做完而还没有 `验收通过` 的**，按下面接：
-   - 工作树有没提交的修改（CI 的修复或验收时的修改改到一半，标记是本会话写的）：先接着改完、提交
+   - 工作树有没提交的修改（CI 的修复、验收时的修改或对它再审一轮的修改改到一半，标记是本会话写的）：先接着改完、提交；对话摘要里看得出是在做再审一轮的，按第五步第 1 条提交成 `review fixes（验收修改）`
    - 再从第三步接着做：合入与 push 重做不出错，CI 已经过了的 `ci-wait.sh` 马上返回
    - 最后一个验收修改 commit 之后已有 `review fixes（验收修改）`：用户已经说过「功能可以了」，从第五步第 1 条的末尾接着做（那个 commit 记了 `[过目]`、`[代定]` 条目而对话摘要里看不到用户回过话的，先列给用户等回复），再做第 2、3 条
    - 其余是在等验收或在改验收时的修改：对话摘要里已经向用户汇报过的接着等或接着改，不重发整份汇报；没汇报过的做第四步
@@ -105,7 +105,7 @@ arguments: [step, segment]
 一次只交一段，上一段做完再交下一段。
 
 1. **交出前**确认没有别的会话在写这个工作树：上一个子会话已结束（拿不准时用 `task_status` 查，查不了就问用户，不交出），`git status` 干净
-2. **交出**：用 T3 Code 的 `delegate_task`，`task` 写 `execute step {N} P{k}`，后面只接 git 与 step 文件里没有的补充说明；不设 `isolation`，模型与档位照 CLAUDE.md「模型与档位」表里这个阶段的一行，写进 `target`（`model` 与 `options` 里的 `effort`）。把返回的 `taskId` 与 `childThreadId` 连同交的是什么，追加进 scratchpad 里的一个文件（一行一个；之后用 `t3_thread_send` 回过话的，把新的 `taskId` 也记上）：续接时对话里找不到就读它。段不用 Agent 工具。会话里没有 `delegate_task`：请用户新开会话跑同一句 `task`，跑完回本会话说一声，再按第 3 条判断
+2. **交出**：用 T3 Code 的 `delegate_task`，`task` 写 `execute step {N} P{k}`，后面只接 git 与 step 文件里没有的补充说明；不设 `isolation`，模型与档位照 CLAUDE.md「模型与档位」表里这个阶段的一行，写进 `target`（`model` 与 `options` 里的 `effort`）。把返回的 `taskId` 与 `childThreadId` 连同交的是什么，追加进 scratchpad 里的 `execute-step-{NN}-tasks.txt`（一行一个；之后用 `t3_thread_send` 回过话的，把新的 `taskId` 追加成新的一行）：续接时对话里找不到就读它，同一件事有几行的看最后一行。段不用 Agent 工具。会话里没有 `delegate_task`：请用户新开会话跑同一句 `task`，跑完回本会话说一声，再按第 3 条判断
 3. **子会话结束后按 git 判断结果**，不按它的消息：
    - `git log` 有这一段的 commit 且 `git status` 干净：做完，交下一段
    - 否则读它的最后一条消息（`task_status` 的 `summary`；`workState` 不是 `result_available` 就是还在跑，继续等），分三种：
@@ -118,7 +118,7 @@ arguments: [step, segment]
 
 全部段做完后接着交出审查，不等用户：
 
-1. 交出前的确认同第一步第 1 条，并清除阶段标记（`rm -f`，同上）。模型与档位用表里审查那一行。`delegate_task` 的 `task` 第一行写 `execute step {N} review <档位>`：档位取用户在 `/execute-step {N}` 的补充说明里说的 `low` 到 `max`，没说用 `xhigh`；用户要 `ultra`：告知它只能由用户自己运行，仍用 `xhigh`。第二行写 `本任务按 skill 交出两个子会话做范围审查与测试检查`：子会话默认不再交出子会话，这一行是授权
+1. 交出前的确认同第一步第 1 条，并清除阶段标记（`rm -f`，同上）。模型与档位用表里审查那一行，返回的 `taskId` 与 `childThreadId` 同第一步第 2 条记进那个文件。`delegate_task` 的 `task` 第一行写 `execute step {N} review <档位>`：档位取用户在 `/execute-step {N}` 的补充说明里说的 `low` 到 `max`，没说用 `xhigh`；用户要 `ultra`：告知它只能由用户自己运行，仍用 `xhigh`。第二行写 `本任务按 skill 交出两个子会话做范围审查与测试检查`：子会话默认不再交出子会话，这一行是授权
 2. 子会话结束后按 git 判断：`review fixes（范围与测试）` 与 `review fixes（代码审查）` 两个 commit 都在、`git status` 干净，做完；否则按第一步第 3 条处理
 
 ## 第三步：合入 main 与 CI

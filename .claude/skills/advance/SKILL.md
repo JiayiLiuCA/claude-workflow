@@ -21,7 +21,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 ## 状态文件
 
-`.claude/advance.json`，不进 git，各阶段的 hook 都放行。本会话每次开会话、对账出变化后当场改它；step 的会话只读它。
+`.claude/advance.json`，不进 git，各阶段的 hook 都放行。本会话每次开会话、对账出变化后当场改它；step 的会话只读它。每次改之前重新读一遍，只改要改的字段，不照记忆整份写回：换新的那一会儿有两个会话在写它。
 
 ~~~json
 {
@@ -60,7 +60,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 ## 第一步：对账
 
-每次被叫起来（用户说话、step 会话的回报、续接）都先做这一步，再往下。
+每次被叫起来（用户说话、step 会话的回报、续接）都先做这一步，再往下。先读状态文件：`orchestrator` 不是本会话的，本会话已被接替（用户可能在别的会话里跑了 `/advance`），按第零步第 5 条最后一种情形处理，下面都不做。
 
 1. `git fetch origin`，取路线图里还没做完的 step，按出现的顺序（先去掉 HTML 注释：格式说明里有假的条目）：
 
@@ -70,7 +70,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
    标题是 `Step N：…` 的条目里，第一个是**当前 step**，它后面那个是**下一个 step**（没有就是没有）。做完的 step 不在路线图里
 2. 当前 step 与下一个 step 各按 git 看做到哪。分支用 `git branch --list 'feat/step-{NN}-*'` 找，`{NN}` 是补零到两位的编号，字母照留：
-   - **plan 到哪了**：看分支上最新的 `Step {N} Plan:` commit 的标题（`git log -1 --format=%s --grep='^Step {N} Plan:' <分支>`）。没有分支或没有这种 commit：没有 plan；以「（决议）」结尾：写到一半停下了，算没有 plan；以「（待定稿）」结尾：待定稿（提前 plan 存下的）；其余：已定稿。Step 0 的 plan 是 bootstrap 写的：路线图里它的状态是「plan 已定稿」就是已定稿
+   - **plan 到哪了**：看分支上最新的 `Step {N} Plan:` commit 的标题（`git log -1 --format=%s --grep='^Step {N} Plan:' <分支>`）。没有分支或没有这种 commit：还没开始；以「（决议）」结尾：写到一半停下了；以「（待定稿）」结尾：待定稿（提前 plan 存下的）；其余：已定稿。Step 0 的 plan 是 bootstrap 写的：路线图里它的状态是「plan 已定稿」就是已定稿
    - **写代码开始了**：分支上有 `Step {N} Execute:` 的 commit（`git log --format=%s origin/main..<分支>`）
    - **审查做完**：其中有 `Step {N} Execute: review fixes（代码审查）`
    - **已合并**：路线图里已经没有它，`git log -1 --format=%h --grep='^Step {N} Close:' origin/main` 有输出
@@ -91,21 +91,21 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 项目文件夹**有会话在用**（`threads` 里有 `where` 是 `root` 的一项）：
 
-1. 那一项是当前 step 的 execute，当前 step 审查做完了，有下一个 step、它没有 plan，`threads` 里也没有它的 plan 会话：开下一个 step 的**提前 plan**（在另一份代码副本里）。它和当前 step 的验收同时进行；用户验收时改的东西，plan 定稿时会补进去
+1. 那一项是当前 step 的 execute，当前 step 审查做完了，有下一个 step、它的 plan 还没开始，`threads` 里也没有它的 plan 会话：开下一个 step 的**提前 plan**（在另一份代码副本里）。它和当前 step 的验收同时进行；用户验收时改的东西，plan 定稿时会补进去
 2. 其余：不开
 
 项目文件夹**空着**（`threads` 里没有 `root` 的一项）时，先确认两件事，有一件不满足就不开：
 
 - **真的空着**：`.claude/workflow-phase` 不存在，`git status --porcelain` 没有输出。不满足：有别的会话在用这个文件夹，或上一个会话留下了没做完的东西；把看到的告诉用户
-- **没有别人在做当前 step**：当前 step 的 plan 写到一半（「（决议）」），或写代码开始了，而 `threads` 里没有它对应的会话：多半是用户自己开的会话在做（等验收、等 CI 时工作树看起来也是空的），或以前的会话断了。问用户是他在别处做着（那就等他说做完），还是要本会话接手；接手的记进 `standing`，照下面的开，新会话按它 skill 的「续接」从 git 接上
+- **没有别人在做当前 step**：当前 step 的 plan 写到一半（「（决议）」），或写代码开始了，而 `threads` 里没有它对应的会话：多半是用户自己开的会话在做（等验收、等 CI 时工作树看起来也是空的），或以前的会话断了。问用户是他在别处做着，还是要本会话接手。回答记进 `standing`（「Step 12 用户自己在做」或「Step 12 由总会话接手」），之后不再问：他自己在做的，等他说做完；接手的照下面的开，新会话按它 skill 的「续接」从 git 接上
 
 确认后：
 
 3. `merged` 达到 5：按「换新」做
-4. 当前 step 的 plan 已定稿：开它的 **execute**。`pending` 里的事等它合并后再做：这时改路线图，改不到这份已经定稿的 plan
-5. `pending` 不为空：开第一条对应的 `roadmap` 或 `hotfix` 会话，开出后从 `pending` 删掉这一条
+4. 当前 step 的 plan 已定稿：开它的 **execute**。`pending` 里的事等它合并后再做：这时改路线图，改不到这份已经定稿的 plan。例外：路线图里它已经被标了「需重跑 plan」（用户在别处改过路线图）的不开，告诉用户这份 plan 要先重做，问是现在开 plan 会话重做（`plan step {N}`，第一行后面接「路线图改过，重做受影响的部分」），还是照现在的 plan 做；回答记进 `standing`，之后不再问
+5. `pending` 不为空，`threads` 里又没有当前 step 的 plan 会话：开第一条对应的 `roadmap` 或 `hotfix` 会话，开出后从 `pending` 删掉这一条。当前 step 的提前 plan 还在做的先照第 7 条等它：路线图在它定稿前后改，它都接不上
 6. 没有当前 step：路线图走完了，或下一个 milestone 还没拆出 step。告诉用户；要接着做，在本会话说一声拆哪个 milestone，按下文记进 `pending`
-7. 当前 step 没有 plan：`threads` 里有它的 plan 会话（提前 plan 还在另一份代码副本里做）就等，没有就开它的 **plan**
+7. 当前 step 的 plan 还没开始，或写到一半而用户让本会话接手：`threads` 里有它的 plan 会话（提前 plan 还在另一份代码副本里做）就等，没有就开它的 **plan**
 8. 当前 step 的 plan 是待定稿：开它的 **execute**，它开头会定稿（路线图里它被标了「需重跑 plan」的，定稿时会问用户）
 
 **怎么开**：`t3_thread_launch`，只设下面四项，其余不设：
@@ -139,7 +139,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 - **问进度、说 PR 合并了、说某件事做完了**：做第一步，照第二、三步往下
 - **回答某个 step 的问题、提验收意见、说「功能可以了」**：不转达。告诉用户去那个会话说，给链接
 - **排工的要求**（做到哪为止、先别开新的、接着开、某个 step 的特殊关注点或代码审查档位）：改 `standing`，再从第一步做
-- **新需求、调顺序、拆 milestone、小改动**：记进 `pending`，一条写成 `roadmap：<原话>` 或 `hotfix：<原话>`（够不够得上 hotfix，由那个会话按 `/hotfix` 的适用判据定）。告诉用户它什么时候做：项目文件夹空着、当前 step 又还没有定稿的 plan，这一轮就开；否则排在当前 step 合并之后。用户等不了的，请他自己在另一份代码副本里开会话跑
+- **新需求、调顺序、拆 milestone、小改动**：记进 `pending`，一条写成 `roadmap：<原话>` 或 `hotfix：<原话>`（够不够得上 hotfix，由那个会话按 `/hotfix` 的适用判据定）。告诉用户它什么时候做：项目文件夹空着、当前 step 既没有定稿的 plan 也没有正在写的 plan，这一轮就开；否则排在当前 step 合并之后。用户等不了的，请他自己在另一份代码副本里开会话跑
 
 ## 换新
 
@@ -154,4 +154,4 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 ## 没有 T3 Code 时
 
-开不了会话，本会话只排工、不写状态文件：做第零步第 4 条（不查 `.gitignore`）与第一步第 1、2 条，告诉用户现在该跑哪一句、在哪跑。当前 step 没有 plan 的是 `/plan-step {N}`，有 plan 的是 `/execute-step {N}`，都在项目文件夹里新开会话跑；当前 step 审查做完、在等验收时，另可以在另一份代码副本里开会话跑下一个 step 的 `/plan-step`。用户说跑完了，重做一遍。
+开不了会话，本会话只排工、不写状态文件：做第零步第 4 条（不查 `.gitignore`）与第一步第 1、2 条，告诉用户现在该跑哪一句、在哪跑。当前 step 的 plan 还没开始或写到一半的是 `/plan-step {N}`，待定稿或已定稿的是 `/execute-step {N}`，都在项目文件夹里新开会话跑；当前 step 审查做完、在等验收时，另可以在另一份代码副本里开会话跑下一个 step 的 `/plan-step`。用户说跑完了，重做一遍。
