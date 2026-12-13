@@ -113,7 +113,7 @@ CI 通过后，从各段与两个 review fixes 的 commit 正文、审查子会�
 5. **建 PR 并合并**：
    - 无 origin：根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，直接在本地把分支 merge 进 main；没有时把 PR 正文该写的内容写给用户，经用户确认后再 merge
    - 有 origin：`git push`，后台运行 `bash scripts/ci-wait.sh`（同第三步第 2 条；这份代码的 CI 已经过了的马上返回）确认通过。`gh pr create`，不等用户确认：标题 `Step {N}: <标题>`，正文按根 CLAUDE.md「Git 约定」的 PR 正文，取自第四步的验收汇报、验收时的修改与 commit 正文
-   - 根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，执行 `gh pr merge --merge`（不带 `--admin`），再用 `gh pr view --json state --jq .state` 确认是 `MERGED`。合并不了（有冲突、被分支保护拒绝）：停下，照 GitHub 的报错告诉用户；main 设了必过的检查而只改文档的提交没有检查结果时会被拒，办法见 README「定制」。没有那一行：不合并，汇报里写明 PR 等用户合并，要用 merge commit 合并（GitHub 上选 Create a merge commit），不用 squash 或 rebase：那样之后各处认不出这个 step 已经合并，下一个 step 会被挡住
+   - 根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，执行 `gh pr merge --merge`（不带 `--admin`），再用 `gh pr view --json state --jq .state` 确认是 `MERGED`。合并不了（有冲突、被分支保护拒绝）：停下，照 GitHub 的报错告诉用户；main 设了必过的检查而只改文档的提交没有检查结果时会被拒：告诉用户可以去掉 CI 配置里的 `paths-ignore`，让只改文档的提交也跑一遍检查。没有那一行：不合并，汇报里写明 PR 等用户合并，要用 merge commit 合并（GitHub 上选 Create a merge commit），不用 squash 或 rebase：那样之后各处认不出这个 step 已经合并，下一个 step 会被挡住
 6. **清空截图目录**：`find "$(git rev-parse --show-toplevel)/.claude/verify" -mindepth 1 -delete 2>/dev/null || true`（目录不存在时跳过）。里面的审美截图与一次性实测产物到这里已用完，目录本身保留
 7. **这个 step 改过的文档超线了才压缩**（合并之后做；PR 在等用户合并的不做，汇报里写明合并后跑哪一句）：`git fetch origin` 后重跑 `node scripts/step-status.cjs {N}`（`gh pr merge` 不会更新本地的 `origin/main`，不 fetch 它会报还没合并），看「要压缩」一行
    - 「无」：往下做
