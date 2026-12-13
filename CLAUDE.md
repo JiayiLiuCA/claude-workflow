@@ -48,7 +48,7 @@
 | `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段与审查依次交给子会话（放不进代码的知识由写代码的段随代码写，审查时核对；原先要问用户的小事按推荐定、验收时列出），CI 通过后请用户验收，用户要改的当场改，当场改不了的大改动排成后面的 step 或回滚；验收通过后主会话自己收尾：记路线图与留给后面 step 的事，建 PR 并合并，这个 step 改过的文档超过报警线的再交给子会话压缩。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
 | `/compress-docs` | 压缩文档：超过报警线的 ARCHITECTURE、域笔记、规范与前置提示文件删、并、挪、拆，再派只读 subagent 核对。只改文档；execute 主会话把 step 改过又超线的几份在合并后交给子会话，用户手动跑、不点名文件时压整个项目里超线的 |
 | `/hotfix <描述>` | 小改动快速通道，判据见 skill |
-| `/advance` | 总会话（可选，要在 T3 Code 里用）：按路线图把下一个 step 的 plan、execute 各开成一个会话，做完接着开下一个；当前 step 等验收时提前开下一个 step 的 plan。哪个会话在等用户，就告诉用户去那个会话说。只排工，不碰代码、不切分支。不用它时照旧自己开会话跑各阶段 |
+| `/advance` | 总会话（可选；开会话要 T3 Code，没有时只告诉用户下一句跑什么）：按路线图把下一个 step 的 plan、execute 各开成一个会话，做完接着开下一个；当前 step 等验收时提前开下一个 step 的 plan。哪个会话在等用户，就告诉用户去那个会话说。只排工，不碰代码、不切分支。不用它时照旧自己开会话跑各阶段 |
 | `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a）。拆出 step 时问清用户已定的事、明确不做的事、要不要先讨论 |
 
 Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，execute 的收尾以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI、收尾时工作树也没有标记，这两种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。
@@ -80,7 +80,7 @@ Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答�
 - PR 一律用 merge commit 合并，不用 squash 或 rebase，用户自己合并时也一样：各处凭 main 上那个 `Step N Close:` commit 与 step 分支是否已合入，来认这个 step 合并了没有
 - 阶段 commit：`Step N Plan|Execute: <标题>`，execute 的各段加 `（Pk）`，不分段的是 `（P1）`；execute 正文固定四段：偏离 / 临场决策 / 遗留 / 验收。收尾时记路线图与前置提示的那个 commit 是 `Step N Close: <标题>`，每个 step 一个：各处凭 `origin/main` 上有没有它判断这个 step 合并了没有
 - PR 正文：写给核对合并的人，用产品语言，分段与「沟通风格」的汇报顺序一致，各段一两行，没有内容的段不写，不重复 commit 清单：一句话结论（合并后用户能做什么）；用户能看到什么不同；和计划不一样的地方；✅ 验收（测试通过数、用户亲自看过的项）；⚠️ 合并风险与遗留（能否直接撤回、可能受影响的功能、遗留去了哪个 step）
-- 其他：`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`、`Workflow: …`（改流程与说明文件本身：`.claude/` 下的 skills、hooks、rules 与本文件，以及整理 planning 文档与域笔记），默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR）。改了路线图的 commit，正文写原因
+- 其他：`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`、`Workflow: …`（改流程与说明文件本身：`.claude/` 下的 skills、hooks、rules 与本文件，以及整理 planning 文档与域笔记），默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR）。改了路线图的 commit，正文写原因。仓库根有 `MAINTAINING.md` 的（本流程的源仓库），改 skills、hooks、rules、scripts 前先读它
 - 还没有 origin 时：不 fetch、不 push、不等 CI、不建 PR，各 skill 里的 `origin/main` 换成本地 `main`（合入照做，合的是本地 `main`）；execute 收尾时在本地把分支 merge 进 main（没有上面「自动合并」那一行时先经用户确认）
 
 ## 项目架构（自动导入）
