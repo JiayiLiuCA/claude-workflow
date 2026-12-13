@@ -34,7 +34,7 @@ arguments: [step, segment]
 
 1. **功能与行为照 Plan**：「范围内」没写的功能不做（含 Plan 之外的依赖库、为将来留的代码），「范围外」点名的不做，Plan 没提到的已有行为不改；接口契约与 schema 照 Plan，要改的按「大偏离」。不提前实现后续段的功能。
 2. **代码归你**：你是这份代码的拥有者和长期维护者，它的设计由你定；用户只验收功能，不看代码。本段要写的东西已有相同或相近的实现就合并成一份，要改的地方结构挡路就先理顺，前面各段与以前 step 的代码同样可以动，不用 Plan 点名。整理不改变行为：已有测试照过，没有测试护着的先补测试再动。和本段的活无关的大改造不在段里做，记进「遗留」。整理了什么记进 commit 正文「临场决策」。整理是各段的事：验收时的修改与审查的修改只改要改的那一处。
-3. **文档跟着代码改，Plan 与路线图不动。** 段与审查可写的文档：功能目录下的 CLAUDE.md 域笔记、`.claude/rules/` 下的规范与局部规则、`docs/planning/ARCHITECTURE.md`、设计稿 `docs/design-reference/`。step 文件、OVERVIEW、前置提示文件与审查判例 `.claude/rules/review-precedents.md` 不改（hook 拦）：Plan 要改的按「大偏离」，留给后面 step 的事写进 commit 正文「遗留」、由主会话收尾时记。已有的规范条目与架构规则不为了让本 step 的代码通过而改写或删掉：只有 Plan「文档影响」或「决议」写明要改的才动，范围审查会逐条列出这类改动。
+3. **文档跟着代码改，Plan 与路线图不动。** 段与审查可写的文档：功能目录下的 CLAUDE.md 域笔记、`.claude/rules/` 下的规范与局部规则、`docs/planning/ARCHITECTURE.md`、设计稿 `docs/design-reference/`。step 文件、OVERVIEW、前置提示文件与流程自带的两份规则（`.claude/rules/planning-docs.md`、`review-precedents.md`）不改（hook 拦）：Plan 要改的按「大偏离」，留给后面 step 的事写进 commit 正文「遗留」、由主会话收尾时记。已有的规范条目与架构规则不为了让本 step 的代码通过而改写或删掉：只有 Plan「文档影响」或「决议」写明要改的才动，范围审查会逐条列出这类改动。
 4. **按依赖顺序推进**：migration → model → service → API → 前端（按项目形态调整），每层写完先跑通再下一层。每层先写该层的 [自动] 验收测试并确认它因结果不符而失败，再写实现到通过。按用户或审查的意见修改时同样先让一条测试因结果不符而失败，再改实现。
 
 ## Plan 没写清或与代码不符时

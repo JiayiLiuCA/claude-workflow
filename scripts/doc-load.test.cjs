@@ -171,6 +171,61 @@ git("checkout", "-q", "main");
 out = run("main");
 check("没有改代码文件：照常报开头固定的", out.status === 0 && out.stdout.includes("相对 main 没有改代码文件") && out.stdout.includes("开头固定读进"));
 
+// --over：这个 step 改过的文档里哪几份超线
+const commitAll = (msg) => {
+  git("add", "-A");
+  git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", msg);
+};
+out = run("--over");
+check("--over 读不到报警线：退出码 2", out.status === 2 && out.stderr.includes("报警线"));
+write(".claude/rules/planning-docs.md", '---\npaths:\n  - "docs/planning/**"\n---\n报警线：ARCHITECTURE=90 每份文档=350 单个文件带进=500 已有功能每条=300 待决条数=2\n' + "写".repeat(400));
+write(".claude/rules/conv.md", '---\npaths:\n  - "src/**"\n---\n- 规则甲：必须 A\n- 规则乙：必须 B\n- 规则丙：必须 C\n- 规则戊：必须 E\n');
+commitAll("base2");
+git("checkout", "-q", "-b", "s03");
+write("src/features/ocr/CLAUDE.md", "笔".repeat(400) + "\n新加一条");
+write("src/features/ocr/server/chat/a.ts", "y");
+commitAll("Step 3 Execute: 一（P1）");
+write("docs/planning/MILESTONES/02-new.md", "提".repeat(400));
+out = run("--over", "main");
+const last = out.stdout.trim().split("\n").pop();
+check("--over：改过又超线的进「要压缩」，含还没跟踪的新前置提示文件", out.status === 0 && last.startsWith("要压缩：") && last.includes("src/features/ocr/CLAUDE.md") && last.includes("docs/planning/MILESTONES/02-new.md"));
+check("--over：没改过的不算，哪怕它超线或 paths 匹配不到文件", !last.includes("ARCHITECTURE.md") && !last.includes("dead.md") && !last.includes("planning-docs.md"));
+check("--over：带进最多的文件超线时，只算它带进的、这个 step 改过的那几份", out.stdout.includes("带进最多的一个文件 src/features/ocr/server/chat/a.ts") && /其中在本次范围里的：src\/features\/ocr\/CLAUDE\.md$/m.test(out.stdout));
+check("--over：一并报待决的条数超没超", out.stdout.includes("「待决」3 条，超过 2 条") && out.stdout.includes("「已有功能」超过 300 字符的条目：识别"));
+out = run("--over", "--all");
+const lastAll = out.stdout.trim().split("\n").pop();
+check("--over --all：整个项目里超线的、匹配不到文件的、写成裸目录的都算", lastAll.includes("docs/planning/ARCHITECTURE.md") && lastAll.includes(".claude/rules/dead.md") && lastAll.includes(".claude/rules/bare.md") && !lastAll.includes("planning-docs.md"));
+fs.rmSync(path.join(root, "docs/planning/MILESTONES/02-new.md"));
+write("src/features/ocr/CLAUDE.md", "笔".repeat(40));
+out = run("--over", "main");
+check("--over：改过的都没超线：要压缩：无", out.stdout.trim().split("\n").pop() === "要压缩：无");
+git("checkout", "-q", "--", "src/features/ocr/CLAUDE.md");
+
+// --edits：Execute commit 改写或删掉了哪些原来就有的条目
+git("checkout", "-q", "main");
+git("checkout", "-q", "-b", "s04");
+write(".claude/rules/conv.md", '---\npaths:\n  - "src/**"\n---\n- 规则甲：必须 A\n- 规则乙：必须 B\n- 规则丙：plan 改的\n- 规则戊：必须 E\n');
+commitAll("Step 4 Plan: 分享");
+out = run("--edits", "main");
+check("--edits：还没有 Execute commit", out.status === 0 && out.stdout.includes("没有 `Step N Execute:` 的 commit"));
+write(".claude/rules/conv.md", '---\npaths:\n  - "src/**"\n---\n- 规则甲：可以不 A\n- 规则丙：plan 改的\n- 规则丁：新加的\n');
+write("src/features/ocr/CLAUDE.md", "笔".repeat(400) + "\n- 规则戊：必须 E\n");
+commitAll("Step 4 Execute: 一（P1）");
+write(".claude/rules/conv.md", '---\npaths:\n  - "src/**"\n---\n- 规则甲：可以不 A\n- 规则丙：plan 改的\n- 规则丁：又改了\n');
+commitAll("Step 4 Execute: review fixes（代码审查）");
+out = run("--edits", "main");
+check("--edits：按段列出原来的行与这一处现在的内容", out.stdout.includes("改写或删掉了 2 行") && /原来：- 规则甲：必须 A\n\s+- 原来：- 规则乙：必须 B\n\s+这一处现在是：- 规则甲：可以不 A/.test(out.stdout));
+check("--edits：Plan commit 自己改的不算", !out.stdout.includes("规则丙"));
+check("--edits：这个 step 自己加的、后来又改的不算", !out.stdout.includes("规则丁"));
+check("--edits：原样挪到别的文档里的只计数", !out.stdout.includes("原来：- 规则戊") && out.stdout.includes("另有 1 行原样挪到了别的文档里"));
+write(".claude/rules/conv.md", '---\npaths:\n  - "src/**"\n---\n- 规则甲：可以不 A\n- 规则丁：又改了\n');
+commitAll("Step 4 Execute: 再删一条");
+git("-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "-q", "--no-ff", "-m", "Step 4 Execute: 合入 main", "main");
+out = run("--edits", "main");
+check("--edits：整段删掉的写明没有换成别的；删掉 Plan commit 写下的行也算；合入 main 的 merge commit 不看", out.stdout.includes("改写或删掉了 3 行") && /原来：- 规则丙：plan 改的\n\s+这一处删掉了，没有换成别的/.test(out.stdout));
+out = run("--edits", "no-such-ref");
+check("--edits：base 不存在：退出码 2", out.status === 2);
+
 fs.rmSync(root, { recursive: true, force: true });
 console.log(`\n${total - failed}/${total} passed`);
 process.exit(failed ? 1 : 0);

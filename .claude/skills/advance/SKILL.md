@@ -11,7 +11,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 **续接**（resume / compact / 清空前文后重新调用）：状态都在 `.claude/advance.json` 与 git 里，从第零步做起。
 
-**不碰工作树**：step 的会话和本会话用的是同一个项目文件夹。本会话不读代码、不写代码，不写 `.claude/workflow-phase`，不切分支、不 merge、不 commit、不 stash；除了 `.claude/advance.json` 不改任何文件。路线图从 `origin/main` 读，不读工作树里的文件：工作树停在 step 的分支上。能跑的 git 命令只有 `git fetch` 与只读的（`git log`、`git show`、`git branch --list`、`git status`、`git worktree list`、`git rev-parse`、`git check-ignore`）。
+**不碰工作树**：step 的会话和本会话用的是同一个项目文件夹。本会话不读代码、不写代码，不写 `.claude/workflow-phase`，不切分支、不 merge、不 commit、不 stash；除了 `.claude/advance.json` 不改任何文件。路线图从 `origin/main` 读，不读工作树里的文件：工作树停在 step 的分支上。能跑的 git 命令只有 `git fetch` 与只读的（`git log`、`git show`、`git branch --list`、`git status`、`git worktree list`、`git rev-parse`、`git check-ignore`）；另可以跑 `node scripts/step-status.cjs`，它只读 git。
 
 **用户在 step 的会话里说话**：step 的会话问的问题、验收、「功能可以了」，用户都点进那个会话直接说。本会话不转达问题、不替用户回答、不把用户在这里说的话发给 step 的会话：告诉用户去哪个会话说，给链接。
 
@@ -47,7 +47,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 1. 要用的 T3 Code 工具：`t3_thread_launch`、`t3_thread_send`、`t3_thread_read`、`orchestrator_capabilities`，没加载的先用 ToolSearch 查（`select:mcp__t3-code__t3_thread_launch,mcp__t3-code__t3_thread_send,mcp__t3-code__t3_thread_read,mcp__t3-code__orchestrator_capabilities`）。会话里没有（不在 T3 Code 里）：按末尾「没有 T3 Code 时」做
 2. 本会话的编号：Bash 执行 `echo "$T3CODE_THREAD_ID"`。再调用一次 `orchestrator_capabilities`：它返回的 `inheritedProviderInstanceId` 开会话时要用；上一条命令没有输出时，编号用它返回的 `parentThreadId`
 3. 本会话要开在项目文件夹里：`git rev-parse --path-format=absolute --git-dir` 与 `git rev-parse --path-format=absolute --git-common-dir` 不同（开在了另一份代码副本里，状态文件 step 的会话读不到）：停下，请用户到项目文件夹里开会话跑 `/advance`
-4. `git fetch origin`，照第一步第 1 条取路线图。`origin/main` 上没有 OVERVIEW、或输出里一行「- 状态：」都没有（还是骨架，没跑过 bootstrap）：停下，告诉用户先跑 `/bootstrap`。`git check-ignore -q .claude/advance.json` 不成立（项目的 `.gitignore` 没写它，状态文件会让 step 的会话以为工作树不干净）：停下，请用户先用 `/hotfix` 把 `.claude/advance.json` 加进 `.gitignore`
+4. `git fetch origin`，照第一步第 1 条取路线图。脚本报 `origin/main` 上没有 OVERVIEW，或列出的条目状态都是「没写」（还是骨架，没跑过 bootstrap）：停下，告诉用户先跑 `/bootstrap`。`git check-ignore -q .claude/advance.json` 不成立（项目的 `.gitignore` 没写它，状态文件会让 step 的会话以为工作树不干净）：停下，请用户先用 `/hotfix` 把 `.claude/advance.json` 加进 `.gitignore`
 5. 读 `.claude/advance.json`：
    - 没有：新建，`orchestrator` 写本会话的编号，其余为空
    - `orchestrator` 是本会话：接着做
@@ -60,18 +60,8 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 
 每次被叫起来（用户说话、step 会话的回报、续接）都先做这一步，再往下。先读状态文件：`orchestrator` 不是本会话的，本会话已被接替（用户可能在别的会话里跑了 `/advance`），按第零步第 5 条最后一种情形处理，下面都不做。
 
-1. `git fetch origin`，取路线图里还没做完的 step，按出现的顺序（先去掉 HTML 注释：格式说明里有假的条目）：
-
-   ~~~bash
-   git show origin/main:docs/planning/OVERVIEW.md | perl -0pe 's/<!--.*?-->//gs' | sed -n '/^## 路线图/,/^## 待决/p' | grep -E '^#{3,4} |^- (状态|依赖|先讨论|待拆)：'
-   ~~~
-
-   标题是 `Step N：…` 的条目里，第一个是**当前 step**，它后面那个是**下一个 step**（没有就是没有）。做完的 step 不在路线图里
-2. 当前 step 与下一个 step 各按 git 看做到哪。分支用 `git branch --list 'feat/step-{NN}-*'` 找，`{NN}` 是补零到两位的编号，字母照留：
-   - **plan 到哪了**：看分支上最新的 `Step {N} Plan:` commit 的标题（`git log -1 --format=%s --grep='^Step {N} Plan:' <分支>`）。没有分支或没有这种 commit：还没开始；以「（决议）」结尾：写到一半停下了；以「（待定稿）」结尾：待定稿（提前 plan 存下的）；其余：已定稿。Step 0 的 plan 是 bootstrap 写的：路线图里它的状态是「plan 已定稿」就是已定稿
-   - **写代码开始了**：分支上有 `Step {N} Execute:` 的 commit（`git log --format=%s origin/main..<分支>`）
-   - **审查做完**：其中有 `Step {N} Execute: review fixes（代码审查）`
-   - **已合并**：路线图里已经没有它，`git log -1 --format=%h --grep='^Step {N} Close:' origin/main` 有输出
+1. `git fetch origin`，跑 `node scripts/step-status.cjs --roadmap`：它从 `origin/main` 的 OVERVIEW 取路线图里还没做完的 step，按顺序列出，报**当前 step**（第一个）与**下一个 step**（它后面那个，没有就是没有）。做完的 step 不在路线图里
+2. 当前 step 与下一个 step 各跑 `node scripts/step-status.cjs <N>`，看这几行：plan（没开始、写到一半、待定稿、已定稿）、写代码（开始了没有）、审查（做完没有）、已合并。它只读 git 的记录，不看也不动工作树里的文件
 3. `threads` 里每一项对上第 2 条，用 `t3_thread_read`（`limit` 1）看它最后一条消息。做完的删掉这一项：
    - plan 会话：step 的 plan 是已定稿或待定稿，它也回报过（刚 commit 还没回报的，它还要清标记、让出分支，等它回报）
    - execute 会话：step 已合并，它也回报过（刚合并还没回报的，它可能还在等压缩文档的子会话，等它回报）

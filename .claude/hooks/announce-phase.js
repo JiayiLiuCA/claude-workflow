@@ -68,7 +68,7 @@ if (!SKILL[phase]) process.exit(0);
 
 const rule =
   phase === "execute"
-    ? "禁止写 step 文件、OVERVIEW、前置提示文件（docs/planning/ 下除 ARCHITECTURE.md 之外的）与审查判例 .claude/rules/review-precedents.md；规范与局部规则、ARCHITECTURE.md 与功能目录下的 CLAUDE.md 域笔记可写，hook 仍在强制"
+    ? "禁止写 step 文件、OVERVIEW、前置提示文件（docs/planning/ 下除 ARCHITECTURE.md 之外的）与流程自带的两份规则 .claude/rules/planning-docs.md、review-precedents.md；项目自己的规范与局部规则、ARCHITECTURE.md 与功能目录下的 CLAUDE.md 域笔记可写，hook 仍在强制"
     : "只允许写 docs/planning/、.claude/rules/ 与功能目录下的 CLAUDE.md 域笔记，hook 仍在强制";
 
 if (isNew) {

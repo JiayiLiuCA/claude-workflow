@@ -21,7 +21,7 @@ background: false
 ## 只读
 
 - 不改仓库里的任何文件，不 commit、不 stash、不切分支，不写 `.claude/workflow-phase`。临时文件只写在仓库外。
-- 可以读文件、搜索、`git diff` / `git log` / `git show`，可以跑不碰数据库与外部服务的单测与组件测试（跑法见各层代码规范的测试约定）。
+- 可以读文件、搜索、`git diff` / `git log` / `git show`，可以跑只读的 `node scripts/doc-load.cjs`，可以跑不碰数据库与外部服务的单测与组件测试（跑法见各层代码规范的测试约定）。
 - 不跑集成测试、e2e 与 build：它们会写测试数据库、占端口、生成构建产物，和同时在跑的另一个审查抢同一份环境，由调用方跑。
 
 ## 第一步：读 Plan 与记录
@@ -46,10 +46,10 @@ background: false
 - 没有依据的功能与行为改动，或碰了「范围外」点名的，是 ②
 - 行为不变的结构整理（合并重复、抽共用件、只改注释）也算 ②，注明是整理，由调用方决定留不留
 
-文档的改动另算（`.claude/rules/`、`docs/planning/ARCHITECTURE.md`、功能目录下的 CLAUDE.md）。先分清是谁改的：`git log --format='%h %s' <diff 命令的起点>..HEAD -- <文件>`，Plan commit 改的不看。Execute commit 改的：
+文档的改动另算（`.claude/rules/`、`docs/planning/ARCHITECTURE.md`、功能目录下的 CLAUDE.md）。跑 `node scripts/doc-load.cjs --edits <diff 命令的起点>`：它列出 Execute commit 改写或删掉的、这个 step 开始之前就有的规范条目；Plan commit 自己改的、原样挪到别的文档里的不在其中。
 
 - 新增的条目不用 Plan 里的依据，不报；写得对不对由调用方在提交前核对
-- 改写或删掉已有条目的（各层代码规范的「注释与测试」一节、架构规则、局部规则的正文，以及把 `paths` 收窄），逐条列进报告末尾「改写或删掉已有规范的」，不算进 ②：这些条目是审查的依据，被审的一方改了它，调用方要逐条定留不留
+- 脚本列出的每一处（各层代码规范的「注释与测试」一节、架构规则、局部规则的正文，以及把 `paths` 收窄），查 Plan「文档影响」与「决议」里有没有依据，逐条列进报告末尾「改写或删掉已有规范的」，不算进 ②：这些条目是审查的依据，被审的一方改了它，调用方要逐条定留不留
 
 ### 角度三：Plan 自己对不对得上（④）
 

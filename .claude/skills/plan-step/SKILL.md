@@ -20,10 +20,11 @@ arguments: [step]
 先定分支，再写阶段标记：标记与检出的分支都是整个工作树共用的，这个工作树可能正被上一个 step 的会话用着，确认能用之前不切分支、不写标记。无 origin 时不 fetch，本 skill 里的 `origin/main` 都换成本地 `main`。
 
 1. `git fetch origin`。当前分支是别的 step 的分支、且还没合入 origin/main（`git merge-base --is-ancestor HEAD origin/main` 不成立）：这个文件夹正被那个 step 用着（审查或收尾可能正在跑），停下，告诉用户要在另一份代码副本（git worktree）里开新会话跑同一句；用户让你代开、会话里又有 T3 Code 开线程的工具时，从 origin/main 开一个 worktree 新线程（不从 step 分支开：那里的 skill 与 hook 可能是旧的），任务写同一句；没有这类工具请用户自己开
-2. 分支 `feat/step-{NN}-<slug>` 已存在：切过去；它检出在别的工作树里（`git worktree list`）时停下，告诉用户 plan 在那份代码副本里接着做。不存在：数 `git show origin/main:docs/planning/OVERVIEW.md` 的路线图里 Step {N} 前面还有几个 step 条目：
-   - **没有**：从 `origin/main` 创建。
-   - **只有一个**（记为 Step M），且本地 Step M 的分支（`git branch --list 'feat/step-{MM}-*'`；匹配到多个时取检出在某个工作树里的那个，仍定不了停下问用户）上有 `Step {M} Execute: review fixes（代码审查）` 的 commit：Step M 的代码写完并审查过了、在等用户验收或合并，可以**提前 plan**：从 Step M 的本地分支创建，再 `git merge origin/main` 带进 main 上的流程改动。
-   - **其余**：停下。Step {N} 条目不存在：提示先用 `/roadmap` 拆出。只有一个但没有这个 commit：告诉用户 Step M 停在哪（它分支上最新的 commit 标题），要等它的代码写完并审查过才能开始。不止一个：上一个 step 还没合并或顺序变了，问用户。
+2. 跑 `node scripts/step-status.cjs {N}`，看「分支」与「plan 从哪开分支」两行：
+   - 分支已存在：切过去；它检出在别的工作树里时停下，告诉用户 plan 在那份代码副本里接着做
+   - 「从 origin/main 开」：从 `origin/main` 创建
+   - 「提前 plan，从 <Step M 的分支> 开」（Step M 的代码写完并审查过了、在等用户验收或合并）：从那个分支创建，再 `git merge origin/main` 带进 main 上的流程改动
+   - 「不能开始：<原因>」：停下，把原因告诉用户。路线图里没有它的条目的，提示先用 `/roadmap` 拆出；前面不止一个 step、或 Step M 有多个分支定不了的，问用户
 
    分支名 slug 为本 step 主题的 kebab-case 短词。下文「提前 plan」指本分支上有还没合并的上一个 step 的 commit（`git log --format=%s origin/main..HEAD` 里有不是 `Step {N} ` 开头的 step commit），续接时同样这样判断。
 3. 用 Bash 执行 `printf 'plan' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`

@@ -68,6 +68,10 @@ const CASES = [
   ["execute：Bash 追加 .claude/rules 放行", "execute", undefined, b("echo x >> .claude/rules/frontend.md"), 0],
   ["execute：写审查判例拒绝", "execute", undefined, j(abs(".claude/rules/review-precedents.md"), "Edit"), 2],
   ["execute：Bash 追加审查判例拒绝", "execute", undefined, b("echo x >> .claude/rules/review-precedents.md"), 2],
+  ["execute：写文档写作规则（含报警线）拒绝", "execute", undefined, j(abs(".claude/rules/planning-docs.md"), "Edit"), 2],
+  ["execute：sed 改报警线拒绝", "execute", undefined, b("sed -i 's/每份文档=8000/每份文档=9000/' .claude/rules/planning-docs.md"), 2],
+  ["plan：写文档写作规则放行", "plan", undefined, j(abs(".claude/rules/planning-docs.md"), "Edit"), 0],
+  ["execute：跑进度脚本放行", "execute", undefined, b("node scripts/step-status.cjs 3"), 0],
   // ---- Bash ----
   ["无标记：Bash 写 planning 放行", null, undefined, b("echo x > docs/planning/X.md"), 0],
   ["execute：Bash 重定向写 planning 拒绝", "execute", undefined, b("printf 'x' > docs/planning/OVERVIEW.md"), 2],

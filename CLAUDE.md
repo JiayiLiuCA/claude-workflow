@@ -70,7 +70,7 @@ Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答�
 
 ## 阶段纪律（hooks 强制）
 
-阶段 skill 把阶段名写入 `.claude/workflow-phase`。Plan / Roadmap / 压缩文档只允许写 `docs/planning/` 与 `.claude/rules/`；Execute 的段与审查可以随代码改 `.claude/rules/` 下的规范、局部规则与 `docs/planning/ARCHITECTURE.md`，禁止写 step 文件、OVERVIEW、前置提示文件与审查判例 `.claude/rules/review-precedents.md`（路线图与前置提示由主会话在收尾时、没有标记的情况下记）。功能目录下的 CLAUDE.md 域笔记各阶段都可写；总会话的状态文件 `.claude/advance.json` 不受阶段限制。**被 hook 拦下即越界，不要换写法（`python -c`、`node -e` 等）绕过。** 新会话开头不清标记：同一工作树里可能有别的会话（如 execute 交出的子会话）正在用它，要并行做别的事在另一份代码副本（git worktree）里开会话；确认是已结束会话留下的残留、又误拦时才手动 `rm .claude/workflow-phase`。
+阶段 skill 把阶段名写入 `.claude/workflow-phase`。Plan / Roadmap / 压缩文档只允许写 `docs/planning/` 与 `.claude/rules/`；Execute 的段与审查可以随代码改 `.claude/rules/` 下的规范、局部规则与 `docs/planning/ARCHITECTURE.md`，禁止写 step 文件、OVERVIEW、前置提示文件与流程自带的两份规则（`.claude/rules/planning-docs.md`、`review-precedents.md`）（路线图与前置提示由主会话在收尾时、没有标记的情况下记）。功能目录下的 CLAUDE.md 域笔记各阶段都可写；总会话的状态文件 `.claude/advance.json` 不受阶段限制。**被 hook 拦下即越界，不要换写法（`python -c`、`node -e` 等）绕过。** 新会话开头不清标记：同一工作树里可能有别的会话（如 execute 交出的子会话）正在用它，要并行做别的事在另一份代码副本（git worktree）里开会话；确认是已结束会话留下的残留、又误拦时才手动 `rm .claude/workflow-phase`。
 
 ## Git 约定
 

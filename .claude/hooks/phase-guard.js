@@ -5,7 +5,8 @@
  * 阶段标记：.claude/workflow-phase（由各阶段 skill 通过 Bash 写入/清除）
  *   plan / roadmap / compress → 只允许写文档：docs/planning/ 与 .claude/rules/
  *   execute                   → 不许写它被对照着审的那几样：step 文件、OVERVIEW、前置提示文件
- *                               （docs/planning/ 下除 ARCHITECTURE.md 之外的）与审查判例 .claude/rules/review-precedents.md；
+ *                               （docs/planning/ 下除 ARCHITECTURE.md 之外的）与流程自带的两份规则
+ *                               .claude/rules/planning-docs.md（文档怎么写、报警线）、review-precedents.md（审查判例）；
  *                               随代码改的知识文档可写：ARCHITECTURE.md 与 .claude/rules/ 下其余文件
  *   标记不存在                → 不限制（execute 主会话收尾时记路线图与前置提示就在没有标记时做）
  * 域笔记（功能目录下的 CLAUDE.md，根目录与 .claude/ 下的除外）各阶段都可写：
@@ -32,12 +33,12 @@ const path = require("path");
 
 const DOCS_ONLY = { plan: "Plan", roadmap: "Roadmap", compress: "压缩文档" };
 const DOCS_RE = /(^|\/)(docs\/planning|\.claude\/rules)(\/|$)/; // 文档范围：planning 文档 + path-scoped rules
-// 文档范围里 execute 也可写的两样：ARCHITECTURE.md，与 .claude/rules/ 下除审查判例之外的文件
+// 文档范围里 execute 也可写的两样：ARCHITECTURE.md，与 .claude/rules/ 下除流程自带的两份规则之外的文件
 const ARCH_RE = /(^|\/)docs\/planning\/architecture\.md$/;
 const RULES_RE = /(^|\/)\.claude\/rules(\/|$)/;
-const PRECEDENTS_RE = /(^|\/)\.claude\/rules\/review-precedents\.md$/;
+const WORKFLOW_RULES_RE = /(^|\/)\.claude\/rules\/(planning-docs|review-precedents)\.md$/;
 /** 文档范围内的路径（已转小写）再分两种："knowledge" execute 可写；"planning" execute 不可写 */
-const docKind = (lower) => (ARCH_RE.test(lower) || (RULES_RE.test(lower) && !PRECEDENTS_RE.test(lower)) ? "knowledge" : "planning");
+const docKind = (lower) => (ARCH_RE.test(lower) || (RULES_RE.test(lower) && !WORKFLOW_RULES_RE.test(lower)) ? "knowledge" : "planning");
 const VERIFY_RE = /(^|\/)\.claude\/verify(\/|$)/; // 截图与实测产物：各阶段都可写
 const ADVANCE_RE = /(^|\/)\.claude\/advance\.json$/; // 总会话（/advance）的状态文件：各阶段都可写
 const SEP = Symbol("sep"); // 命令分隔哨兵（; | || && 换行）
@@ -101,7 +102,7 @@ function classify(rawToken, root) {
 
 function judge(phase, kind, target) {
   if (phase === "execute" && kind === "planning") {
-    return `[phase-guard] 当前处于 Execute 阶段，禁止修改 step 文件、OVERVIEW、前置提示文件（docs/planning/ 下除 ARCHITECTURE.md 之外的文件）与审查判例 .claude/rules/review-precedents.md（目标：${target}）。Plan 要改的按「大偏离」；留给后面 step 的事写进 commit 正文「遗留」，由主会话收尾时记。.claude/rules/ 下的规范与局部规则、ARCHITECTURE.md 与功能目录下的 CLAUDE.md 域笔记不受此限。`;
+    return `[phase-guard] 当前处于 Execute 阶段，禁止修改 step 文件、OVERVIEW、前置提示文件（docs/planning/ 下除 ARCHITECTURE.md 之外的文件）与流程自带的两份规则 .claude/rules/planning-docs.md、review-precedents.md（目标：${target}）。Plan 要改的按「大偏离」；留给后面 step 的事写进 commit 正文「遗留」，由主会话收尾时记。.claude/rules/ 下项目自己的规范与局部规则、ARCHITECTURE.md 与功能目录下的 CLAUDE.md 域笔记不受此限。`;
   }
   if (DOCS_ONLY[phase] && kind === "code") {
     const hint = phase === "compress" ? "代码注释里还没有的「为什么」先留在该功能的域笔记。" : "";
