@@ -24,6 +24,7 @@ README「它怎么工作」一节是用户对流程行为的约定，用户只�
 
 - 一个概念散在多个文件里（阶段标记、前置提示、自动合并、报警线都是）。改它之前 `grep -rn` 全部 skill、`.claude/rules/`、`docs/planning/` 骨架、`.github/ci.yml.example`、`CLAUDE.md`、`README.md`、`INSTALL.md`，同一个 commit 里一起改。例：step 大小上限写在 plan-step 与 OVERVIEW 骨架「路线图」开头两处
 - 已有项目升级时要跟着动手的（文件改名或删除、文档格式变化、新增必需文件），在 `INSTALL.md`「从旧版升级」末尾加一条
+- 根 `CLAUDE.md` 每个会话每一轮都带着，「工作流程」的触发表只当索引，一行一句：某个触发怎么做写进它的 skill，一句话的简介写进 skill 的 `description`（它也在每个会话的 skill 清单里），不往表里加
 - 阶段 skill 不加 `context: fork`：它们要和用户交互。只读、只出报告的 `scope-review`、`test-check` 才用
 - 不用 skill frontmatter 的 `hooks` 取代标记文件：skill hook 在整个 session 持续生效，同一会话连跑 plan 与 execute 会叠加相反的规则
 - 不给阶段 skill 设 `disable-model-invocation`：自然语言触发（`plan step 3`）会失效
