@@ -38,7 +38,8 @@ try {
 
 let out = "";
 try {
-  out = execFileSync("git", ["status", "--porcelain", "-uall", "--no-renames"], {
+  // quotePath 关掉：中文文件名照原样打印，回滚命令照抄才找得到文件
+  out = execFileSync("git", ["-c", "core.quotePath=false", "status", "--porcelain", "-uall", "--no-renames"], {
     cwd: root,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],

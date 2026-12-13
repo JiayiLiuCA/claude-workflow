@@ -39,8 +39,8 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 - `orchestrator`：step 的会话回报时往这个编号发
 - `retired`：以前的总会话。SessionStart 的 hook 凭它认出被接替的会话
 - `standing`：用户对排工的长期要求
-- `pending`：用户要的小改动与路线图变更，等两个 step 之间再做
-- `threads`：本会话开出、还没做完的会话。`kind` 是 `plan`、`execute`、`roadmap` 或 `hotfix`（后两种没有 `step`）；`where` 是 `root`（项目文件夹）或 `worktree`（另一份代码副本，只有提前 plan）；`state` 是 `running` 或 `waiting`（在等用户，`for` 写等什么）。做完的一项删掉
+- `pending`：用户要的小改动、路线图变更与等着做的文档压缩，等两个 step 之间再做
+- `threads`：本会话开出、还没做完的会话。`kind` 是 `plan`、`execute`、`roadmap`、`hotfix` 或 `compress`（后三种没有 `step`）；`where` 是 `root`（项目文件夹）或 `worktree`（另一份代码副本，只有提前 plan）；`state` 是 `running` 或 `waiting`（在等用户，`for` 写等什么）。做完的一项删掉
 
 ## 第零步：工具与接手
 
@@ -61,10 +61,10 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 每次被叫起来（用户说话、step 会话的回报、续接）都先做这一步，再往下。先读状态文件：`orchestrator` 不是本会话的，本会话已被接替（用户可能在别的会话里跑了 `/advance`），按第零步第 5 条最后一种情形处理，下面都不做。
 
 1. `git fetch origin`，跑 `node scripts/step-status.cjs --roadmap`：它从 `origin/main` 的 OVERVIEW 取路线图里还没做完的 step，按顺序列出，报**当前 step**（第一个）与**下一个 step**（它后面那个，没有就是没有）。做完的 step 不在路线图里
-2. 当前 step 与下一个 step 各跑 `node scripts/step-status.cjs <N>`，看这几行：plan（没开始、写到一半、待定稿、已定稿）、写代码（开始了没有）、审查（做完没有）、已合并。它只读 git 的记录，不看也不动工作树里的文件
+2. 当前 step 与下一个 step 各跑 `node scripts/step-status.cjs <N>`，看这几行：plan（没开始、写到一半、待定稿、已定稿）、写代码（开始了没有）、审查（做完没有）、已合并。它只读不改
 3. `threads` 里每一项对上第 2 条，用 `t3_thread_read`（`limit` 1）看它最后一条消息。做完的删掉这一项：
    - plan 会话：step 的 plan 是已定稿或待定稿，它也回报过（刚 commit 还没回报的，它还要清标记、让出分支，等它回报）
-   - execute 会话：step 已合并，它也回报过（刚合并还没回报的，它可能还在等压缩文档的子会话，等它回报）
+   - execute 会话：step 已合并，它回报过「已合并」（刚合并还没回报的，它可能还在等压缩文档的子会话，等它回报）。它最后回报的是「PR 等用户合并」的不一样：它不会再被叫起来，step 一合并就算做完；这时 `node scripts/step-status.cjs <N>` 报「要压缩」列了文件、压缩还没做完的，往 `pending` 记一条 `compress：<那几份文件>`
    - execute 会话回报了「已回滚」（验收时用户不收，本地已经没有 `feat/step-{NN}-*` 分支）：删掉这一项，`standing` 记一条「Step {N} 已回滚，等用户说怎么重做」；`threads` 里下一个 step 的 plan 会话也删掉（它的 plan 是照被回滚的代码写的，作废了），告诉用户
    - `roadmap` 与 `hotfix` 会话：回报过「做完了」或「没做成」；没做成的把原因告诉用户
    - 会话读不到了（被用户删了）：删掉这一项，告诉用户；它的 step 照 git 的状态接着排
@@ -104,10 +104,11 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 | 提前 plan | 同上 | 同上 | 同上 | `{"type": "worktree", "baseRef": "origin/main", "startFromOrigin": true}` |
 | execute | `Step {N} execute：<标题>` | `execute step {N}` | 表里 execute 主会话一行 | `{"type": "root"}` |
 | roadmap、hotfix | `roadmap：<一句话>`、`hotfix：<一句话>` | `roadmap <用户的原话>`、`hotfix <用户的原话>` | 不设，跟本会话一样 | `{"type": "root"}` |
+| compress | `压缩文档` | `compress docs <pending 里记的那几份文件>` | 表里压缩文档一行 | `{"type": "root"}` |
 
 - 模型与档位：`modelSelection` 写 `{"instanceId": "<第零步取的 inheritedProviderInstanceId>", "model": "<模型 id>", "options": {"effort": "<档位>"}}`，取自 CLAUDE.md「模型与档位」表
 - `message` 第一行后面可以接用户对这个 step 说过的要求（特殊关注点、代码审查的档位）。第二行固定 `本会话由总会话开出：<本会话的编号>`：plan 与 execute 的 skill 凭这一行在停下等用户之前、做完之后给本会话回报
-- roadmap 与 hotfix 的 skill 没有回报这一步，`message` 加第三行：`给上面这个编号回报（T3 Code 的 t3_thread_send）：每次停下问用户之前发「roadmap：在等用户」，做完之后发「roadmap：做完了」，判断不该做或没做成、要结束之前发「roadmap：没做成：<原因>」；hotfix 的把 roadmap 换成 hotfix。要问用户的照常在本会话直接问。`
+- roadmap、hotfix 与 compress-docs 的 skill 没有回报这一步，`message` 加第三行：`给上面这个编号回报（T3 Code 的 t3_thread_send）：每次停下问用户之前发「roadmap：在等用户」，做完之后发「roadmap：做完了」，判断不该做或没做成、要结束之前发「roadmap：没做成：<原因>」；hotfix、compress 的把 roadmap 换成各自的名字。要问用户的照常在本会话直接问。`
 - 开完把返回的 `threadId` 与 `link` 记进 `threads`，`state` 写 `running`
 
 ## 第三步：告诉用户

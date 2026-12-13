@@ -37,8 +37,19 @@ const DOCS_RE = /(^|\/)(docs\/planning|\.claude\/rules)(\/|$)/; // 文档范围�
 const ARCH_RE = /(^|\/)docs\/planning\/architecture\.md$/;
 const RULES_RE = /(^|\/)\.claude\/rules(\/|$)/;
 const WORKFLOW_RULES_RE = /(^|\/)\.claude\/rules\/(planning-docs|review-precedents)\.md$/;
-/** 文档范围内的路径（已转小写）再分两种："knowledge" execute 可写；"planning" execute 不可写 */
-const docKind = (lower) => (ARCH_RE.test(lower) || (RULES_RE.test(lower) && !WORKFLOW_RULES_RE.test(lower)) ? "knowledge" : "planning");
+/**
+ * 文档范围内的路径（已规整、转小写）再分两种："knowledge" execute 可写；"planning" execute 不可写。
+ * .claude/rules/ 下只有指明了哪一个文件、又不是那两份流程规则的才算可写：目录本身、以 / 结尾、带通配符、花括号、
+ * 变量或引号的（`rules/*.md`、`rules/{a,b}.md`、`rules/$f.md`、`rm -rf .claude/rules`）说不准会不会碰到那两份，按不可写算。
+ */
+function docKind(lower) {
+  if (ARCH_RE.test(lower)) return "knowledge";
+  const m = /(^|\/)\.claude\/rules(\/.*)?$/.exec(lower);
+  if (!m) return "planning";
+  const rest = (m[2] || "").replace(/^\//, "");
+  if (!rest || rest.endsWith("/") || /[$`*?\[\]{}"']/.test(rest)) return "planning";
+  return WORKFLOW_RULES_RE.test(lower) ? "planning" : "knowledge";
+}
 const VERIFY_RE = /(^|\/)\.claude\/verify(\/|$)/; // 截图与实测产物：各阶段都可写
 const ADVANCE_RE = /(^|\/)\.claude\/advance\.json$/; // 总会话（/advance）的状态文件：各阶段都可写
 const SEP = Symbol("sep"); // 命令分隔哨兵（; | || && 换行）
@@ -78,9 +89,14 @@ const isNote = (rel) => rel.includes("/") && !rel.startsWith(".claude/") && path
 
 /** 路径分类："planning" | "knowledge" | "note" | "code" | "ignore"（repo 外 / 标记文件 / 截图目录 / 无法判断） */
 function classify(rawToken, root) {
-  const t = unq(rawToken);
+  // 目标末尾粘着的 ) & ;（子 shell、后台执行）与开头的 ( 不是路径的一部分
+  const t = unq(unq(rawToken).replace(/^\(+/, "").replace(/[)&;]+$/, ""));
   if (!t || t === "-") return "ignore";
   let n = t.replace(/\\/g, "/");
+  // 先把 ./、//、.. 规整掉再判断，否则 `.claude/rules/./planning-docs.md`、经 rules 目录绕到别处的写法会按字面漏过去；
+  // 带变量的路径规整不了 ..，只去掉 ./ 与重复的 /
+  const tail = /\/$/.test(n) ? "/" : "";
+  n = /[$`~]/.test(n) ? n.replace(/\/(\.\/)+/g, "/").replace(/([^:])\/{2,}/g, "$1/") : path.posix.normalize(n).replace(/\/$/, "") + tail;
   const lower = n.toLowerCase();
   if (lower.includes(".claude/workflow-phase") || VERIFY_RE.test(lower) || ADVANCE_RE.test(lower)) return "ignore";
   if (DOCS_RE.test(lower)) return docKind(lower);
@@ -145,6 +161,12 @@ function tokenize(text, escapes = true) {
     const c = text[i];
     const n = text[i + 1];
     if (quote) {
+      // 双引号里的 \" 是转义的引号，不结束这一段：commit 说明里带引号又带 > 的不该被当成重定向
+      if (escapes && quote === '"' && c === "\\" && n !== undefined) {
+        cur += c + n;
+        i++;
+        continue;
+      }
       cur += c;
       if (c === quote) quote = null;
       continue;
@@ -380,7 +402,7 @@ process.stdin.on("end", () => {
     const msg = judge(phase, classify(t, root), unq(t));
     if (msg) {
       console.error(
-        `${msg}\n（${how}）\n不要换用其他写法绕过阶段边界。若这是上个 session 残留的阶段标记，请手动清除：rm .claude/workflow-phase`
+        `${msg}\n（${how}）\n不要换用其他写法绕过阶段边界。阶段标记可能是这个工作树里别的会话的：确认是已结束会话留下的残留（拿不准问用户）之后，才手动清除：rm .claude/workflow-phase`
       );
       process.exit(2);
     }

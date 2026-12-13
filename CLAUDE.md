@@ -45,13 +45,13 @@
 |---|---|
 | `/bootstrap` | 项目启动（仅一次）：读用户给的简介与事先备好的 `docs/brief/`、`docs/design-reference/`（缺的补问），实例化文档、rules、CI 与 Step 0 plan。用完后用户说「删掉 bootstrap」时按它末尾一节删 |
 | `/plan-step N` | 先读代码、写完 step 文件的 Plan 节，再把要用户定的事一次问完、写进决议，没有要问的直接定稿、不等确认；路线图写明要先讨论的 step 先问再写。含路线图对齐闸门。上一个 step 审查做完、还没合并时可以提前 plan（在另一份代码副本里），合并后由 execute 开头定稿 |
-| `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段依次交给子会话（分了段的 step，每段提交前先做一次测试检查；放不进代码的知识由写代码的段随代码写进域笔记、规范与 ARCHITECTURE），写完把审查交给子会话（范围审查与测试检查 → 修 → 代码审查 → 修 → 对这批修改再审一轮 → 修 → 需要时安全审查 → 修 → 核对这个 step 写的文档；原先要问用户的小事按推荐定、验收时列出），之后 push 跑 CI，通过后请用户验收；用户要改的主会话当场改，对这批修改再审一轮、重跑 CI；当场改不了的大改动，大体能用的排成后面的 step，整体偏离太大的回滚（不合并，分支留底，重新 plan）；验收通过后主会话自己收尾：从路线图删掉这个 step、把留给后面 step 的事记进前置提示与待决，CI 通过后建 PR 并合并；这个 step 改过的文档里有超过报警线的，合并后交给子会话压缩。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
-| `/compress-docs` | 压缩文档：超过报警线的 ARCHITECTURE、域笔记、规范与前置提示文件按 planning-docs「压缩」删、并、挪、拆，再派只读 subagent 核对。只改文档；execute 主会话把 step 改过又超线的几份在合并后交给子会话，用户手动跑、不点名文件时压整个项目里超线的 |
+| `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段与审查依次交给子会话（放不进代码的知识由写代码的段随代码写，审查时核对；原先要问用户的小事按推荐定、验收时列出），CI 通过后请用户验收，用户要改的当场改，当场改不了的大改动排成后面的 step 或回滚；验收通过后主会话自己收尾：记路线图与留给后面 step 的事，建 PR 并合并，这个 step 改过的文档超过报警线的再交给子会话压缩。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
+| `/compress-docs` | 压缩文档：超过报警线的 ARCHITECTURE、域笔记、规范与前置提示文件删、并、挪、拆，再派只读 subagent 核对。只改文档；execute 主会话把 step 改过又超线的几份在合并后交给子会话，用户手动跑、不点名文件时压整个项目里超线的 |
 | `/hotfix <描述>` | 小改动快速通道，判据见 skill |
 | `/advance` | 总会话（可选，要在 T3 Code 里用）：按路线图把下一个 step 的 plan、execute 各开成一个会话，做完接着开下一个；当前 step 等验收时提前开下一个 step 的 plan。哪个会话在等用户，就告诉用户去那个会话说。只排工，不碰代码、不切分支。不用它时照旧自己开会话跑各阶段 |
 | `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a）。拆出 step 时问清用户已定的事、明确不做的事、要不要先讨论 |
 
-Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，execute 的收尾以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI、收尾时工作树也没有标记，这两种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。总会话没有阶段标记，SessionStart 凭 `.claude/advance.json` 里记的会话编号认出它，提示重新调用 `/advance`。
+Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，execute 的收尾以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI、收尾时工作树也没有标记，这两种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。
 
 ## 模型与档位
 
@@ -74,13 +74,13 @@ Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答�
 
 ## Git 约定
 
-- 每个 step 一个分支 `feat/step-NN-<slug>`（NN 补零到两位；中途插入的 step 带字母后缀，如 `feat/step-10a-<slug>`、`Step 10a Plan: …`），plan 开始时 `git fetch origin` 后从 `origin/main` 创建；上一个 step 有 `Step N Execute: review fixes（代码审查）` 的 commit（代码写完并审查过）、PR 还没 merge 时，可以在另一份代码副本里从它的本地分支创建、提前 plan，标题带（待定稿）先 commit，merge 后补进上一个 step 后来的改动再定稿；execute 只在上一个 step merge 后开始；execute 审查后合入最新 `origin/main` 再 push，CI 在 step 分支上跑，通过后用户验收；验收通过后收尾时再合一次，CI 通过后建 PR 合回 main，merge 后可选打 tag `step-NN`；验收时回滚的 step，分支改名为 `attempt/step-NN-<slug>` 留底，不合并
+- 每个 step 一个分支 `feat/step-NN-<slug>`（NN 补零到两位；中途插入的 step 带字母后缀，如 `feat/step-10a-<slug>`、`Step 10a Plan: …`），从 `origin/main` 创建；上一个 step 审查做完、还没合并时可以从它的本地分支创建、提前 plan，条件由 plan-step 判断。execute 只在上一个 step merge 后开始；CI 在 step 分支上跑，通过、用户验收之后建 PR 合回 main，merge 后可选打 tag `step-NN`；验收时回滚的 step，分支改名为 `attempt/step-NN-<slug>` 留底，不合并
 - 比较与同步一律以 `origin/main` 为基准：PR 在 GitHub 上 merge 后本地 main 不会自动更新
-- **自动合并**：已许可。CI 通过的 PR 由 Claude 用 `gh pr merge --merge` 合并，不等用户点；用户已经验收过的才会走到这一步。删掉这一行，就改回每个 PR 由用户自己合并
+- **自动合并**：已许可。CI 通过的 PR 由 Claude 用 `gh pr merge --merge` 合并，不等用户点；用户已经验收过的才会走到这一步。删掉这一行，就改回每个 PR 由用户自己合并：要用 merge commit 合并，不用 squash 或 rebase（各处凭 main 上那个 `Step N Close:` commit 与 step 分支是否已合入，来认这个 step 合并了没有）
 - 阶段 commit：`Step N Plan|Execute: <标题>`，execute 的各段加 `（Pk）`，不分段的是 `（P1）`；execute 正文固定四段：偏离 / 临场决策 / 遗留 / 验收。收尾时记路线图与前置提示的那个 commit 是 `Step N Close: <标题>`，每个 step 一个：各处凭 `origin/main` 上有没有它判断这个 step 合并了没有
 - PR 正文：写给核对合并的人，用产品语言，分段与「沟通风格」的汇报顺序一致，各段一两行，没有内容的段不写，不重复 commit 清单：一句话结论（合并后用户能做什么）；用户能看到什么不同；和计划不一样的地方；✅ 验收（测试通过数、用户亲自看过的项）；⚠️ 合并风险与遗留（能否直接撤回、可能受影响的功能、遗留去了哪个 step）
 - 其他：`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`、`Workflow: …`（改流程与说明文件本身：`.claude/` 下的 skills、hooks、rules 与本文件，以及整理 planning 文档与域笔记），默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR）。改了路线图的 commit，正文写原因
-- 还没有 origin 时：跳过同步、push、等 CI 与建 PR，各 skill 里的 `origin/main` 换成本地 `main`；execute 收尾时在本地把分支 merge 进 main（没有上面「自动合并」那一行时先经用户确认）
+- 还没有 origin 时：不 fetch、不 push、不等 CI、不建 PR，各 skill 里的 `origin/main` 换成本地 `main`（合入照做，合的是本地 `main`）；execute 收尾时在本地把分支 merge 进 main（没有上面「自动合并」那一行时先经用户确认）
 
 ## 项目架构（自动导入）
 

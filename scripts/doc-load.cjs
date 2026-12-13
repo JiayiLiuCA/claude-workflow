@@ -7,8 +7,8 @@
  *       node scripts/doc-load.cjs --over --all    整个项目里超线的
  *       node scripts/doc-load.cjs --edits [base]  这个 step 的 Execute commit 改写或删掉了哪些原来就有的规范条目
  * 报警线只有一份：.claude/rules/planning-docs.md「压缩」开头「报警线：…」那一行，只由用户改，本脚本读那一行。
- * 用它的：execute-step 的审查第四步（核对 paths）、主会话第六步（--over，取「待决」的条数）、scope-review（--edits）、
- *   compress-docs（--over --all）。自测：node scripts/doc-load.test.cjs
+ * 用它的：execute-step 的审查第四步（核对 paths）、主会话第四步与第六步（--edits、--over，取「待决」的条数）、
+ *   scope-review（--edits）、compress-docs（--over --all）。自测：node scripts/doc-load.test.cjs
  *
  * 按 Claude Code 的加载规则算，不读会话记录（记录格式没有文档保证，子会话的记录也不在同一处）：
  * - 开头固定读进：根 CLAUDE.md、.claude/CLAUDE.md、它们用 @路径 导入的文件、.claude/rules/ 下没有 paths 的 rule。
@@ -17,7 +17,7 @@
  *   ci.yml 的 paths-ignore 是同一份清单，改一处要改另两处（isCode）。
  * 只按改过的文件算：会话还会读没改的文件，实际读进的不少于这里报的。拿一份真实会话记录核对过，按它碰过的文件算出的
  * 每一份都在记录里；记录里多出的是经 Bash 读到的文件带进的。
- * 另报不自动读进、但有上限的两样（上限在 planning-docs「OVERVIEW 与前置提示」）：OVERVIEW 各节、「已有功能」每条的字符数与
+ * 另报不自动读进、但有上限的两样（上限在 planning-docs「压缩」开头的报警线里）：OVERVIEW 各节、「已有功能」每条的字符数与
  * 「待决」的条数；docs/planning/MILESTONES/ 下各份前置提示文件的字符数。
  * 字符数与 `wc -m` 一致（按 Unicode 字符，含 frontmatter）。
  * 扩展名用 .cjs：项目根 package.json 设了 "type": "module" 时照常按 CommonJS 加载。
@@ -426,64 +426,73 @@ function formatOver(o, limits, scopeName, count, overview) {
 
 /**
  * base..HEAD 里 `Step N Execute:` 的 commit（不含 merge commit：合入 main 带进来的是别的 step 的改动）对 .claude/rules/ 与
- * ARCHITECTURE 的改动里，删掉或改写了哪些「这个 step 开始之前就有」的行。原样出现在现在某份文档里的算挪走，只计数。
+ * ARCHITECTURE 的改动里，删掉或改写了哪些「第一个 Execute commit 之前就有」的行。
+ * 一行算不算真的没了，按份数比：全部文档里这一行现在的份数不少于之前的，是换了位置、挪到了别的文档或只改了缩进，只计数；
+ * 少了才列出来。两份规范里原来各有一行、删掉其中一份的，照样列。文件改名按删掉旧的、加上新的看。
  * 只列候选：Plan 或决议里有没有依据，由范围审查判断。
  */
 function ruleEdits(git, root, base, tracked) {
   const lines = (s) => s.split("\n").filter(Boolean);
   const commits = lines(git("log", "--no-merges", "--reverse", "--format=%H%x09%s", `${base}..HEAD`))
     .map((l) => l.split("\t"))
-    .filter(([, subject]) => /^Step \S+ Execute[:：]/.test(subject || ""));
+    .filter(([, subject]) => /^\s*Step \S+ Execute[:：]/.test(subject || ""));
   if (!commits.length) return { commits: 0, edits: [], moved: 0 };
   const pre = `${commits[0][0]}^`;
-  const before = new Map();
-  const linesBefore = (file) => {
-    if (!before.has(file)) {
-      let text = null;
-      try {
-        text = git("show", `${pre}:${file}`);
-      } catch {}
-      before.set(file, text === null ? null : new Set(text.split("\n").map((l) => l.trim()).filter(Boolean)));
-    }
-    return before.get(file);
+  const isAnyDoc = (f) => isDoc(f) || WORKFLOW_RULES.has(f);
+  const count = (map, line) => map.get(line) || 0;
+  const add = (map, text) => {
+    for (const l of text.split("\n")) if (l.trim()) map.set(l.trim(), count(map, l.trim()) + 1);
   };
-  const now = new Set();
-  for (const f of tracked.filter((f) => isDoc(f) || WORKFLOW_RULES.has(f))) {
+  const before = new Map();
+  for (const f of lines(git("ls-tree", "-r", "--name-only", pre)).filter(isAnyDoc)) {
     try {
-      for (const l of fs.readFileSync(path.join(root, f), "utf8").split("\n")) if (l.trim()) now.add(l.trim());
+      add(before, git("show", `${pre}:${f}`));
     } catch {}
   }
+  const now = new Map();
+  for (const f of tracked.filter(isAnyDoc)) {
+    try {
+      add(now, fs.readFileSync(path.join(root, f), "utf8"));
+    } catch {}
+  }
+  const TRIVIAL = /^(---|paths\s*:)$/; // frontmatter 的框架行：整份文件删掉时不逐行报
   const edits = [];
   let moved = 0;
   for (const [hash, subject] of commits) {
     let diff = "";
     try {
-      diff = git("show", "--format=", "-U0", "--no-color", hash, "--", ".claude/rules", "docs/planning/ARCHITECTURE.md");
+      // 前缀与改名的显示方式写死：用户配了 diff.noprefix、diff.renames 时照样认得出文件
+      diff = git("show", "--format=", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", hash, "--", ".claude/rules", "docs/planning/ARCHITECTURE.md");
     } catch {}
     let file = null;
     let hunk = null;
+    let inHeader = false;
     const flush = () => {
-      if (!hunk || !file || WORKFLOW_RULES.has(file)) return;
-      const set = linesBefore(file);
-      if (!set) return;
-      // git 把挨着的改动并成一段，段里的旧行与新行不是一一对应的：按段报，不逐行配对
-      const old = [];
-      for (const line of hunk.removed.map((l) => l.trim()).filter(Boolean)) {
-        if (!set.has(line)) continue;
-        if (now.has(line)) moved++;
-        else old.push(line);
+      if (hunk && file && !WORKFLOW_RULES.has(file)) {
+        // git 把挨着的改动并成一段，段里的旧行与新行不是一一对应的：按段报，不逐行配对
+        const old = [];
+        for (const line of hunk.removed.map((l) => l.trim()).filter((l) => l && !TRIVIAL.test(l))) {
+          if (!before.has(line)) continue; // 这个 step 自己加的行
+          if (count(now, line) >= count(before, line)) moved++;
+          else old.push(line);
+        }
+        if (old.length) edits.push({ file, hash: hash.slice(0, 7), subject: subject.trim(), old, now: hunk.added.map((l) => l.trim()).filter(Boolean) });
       }
-      if (old.length) edits.push({ file, hash: hash.slice(0, 7), subject, old, now: hunk.added.map((l) => l.trim()).filter(Boolean) });
+      hunk = null;
     };
     for (const line of diff.split("\n")) {
       if (line.startsWith("diff --git ")) {
         flush();
-        hunk = null;
         file = null;
-      } else if (line.startsWith("--- ")) file = line.startsWith("--- a/") ? line.slice(6) : null;
-      else if (line.startsWith("+++ ")) continue;
-      else if (line.startsWith("@@")) {
+        inHeader = true;
+      } else if (inHeader && line.startsWith("--- ")) {
+        // 文件头只在 diff --git 之后、第一个 @@ 之前认：被删的行以 "-- " 开头时 diff 里也是 "--- …"
+        if (line.startsWith("--- a/")) file = line.slice(6).replace(/\t$/, "");
+      } else if (inHeader && line.startsWith("+++ ")) {
+        if (!file && line.startsWith("+++ b/")) file = line.slice(6).replace(/\t$/, "");
+      } else if (line.startsWith("@@")) {
         flush();
+        inHeader = false;
         hunk = { removed: [], added: [] };
       } else if (hunk && line.startsWith("-")) hunk.removed.push(line.slice(1));
       else if (hunk && line.startsWith("+")) hunk.added.push(line.slice(1));
@@ -495,7 +504,7 @@ function ruleEdits(git, root, base, tracked) {
 
 function formatEdits(r) {
   if (!r.commits) return "没有 `Step N Execute:` 的 commit。";
-  const tail = r.moved ? `（另有 ${r.moved} 行原样挪到了别的文档里，没列）` : "";
+  const tail = r.moved ? `（另有 ${r.moved} 行只是换了位置、挪到了别的文档或改了缩进，没列）` : "";
   if (!r.edits.length) return `Execute commit 没有改写或删掉原来就有的规范条目${tail}`;
   const cut = (s) => (chars(s) > 300 ? [...s].slice(0, 300).join("") + "…" : s);
   const count = r.edits.reduce((n, e) => n + e.old.length, 0);
@@ -506,22 +515,29 @@ function formatEdits(r) {
     if (head !== last) out.push(head);
     last = head;
     for (const line of e.old) out.push(`  - 原来：${cut(line)}`);
-    if (e.now.length) for (const line of e.now) out.push(`    这一处现在是：${cut(line)}`);
+    if (e.now.length) for (const line of e.now) out.push(`    这个 commit 把这一处改成了：${cut(line)}`);
     else out.push("    这一处删掉了，没有换成别的");
   }
   return out.join("\n");
 }
 
 function main() {
-  const git = (...args) => execFileSync("git", ["-c", "core.quotePath=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  // 不受用户 git 配置影响；输出大的仓库（几万个文件）默认 1 MiB 的缓冲装不下
+  const git = (...args) =>
+    execFileSync("git", ["-c", "core.quotePath=false", "-c", "i18n.logOutputEncoding=UTF-8", "-c", "log.showSignature=false", ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 512 * 1024 * 1024,
+    });
   const lines = (s) => s.split("\n").filter(Boolean);
   const root = git("rev-parse", "--show-toplevel").trim();
   process.chdir(root);
   const tracked = lines(git("ls-files"));
   const args = process.argv.slice(2);
   const all = args.includes("--all");
+  const edits = args.includes("--edits");
   let base = args.find((a) => !a.startsWith("--"));
-  if (!base && !all) {
+  if (!base && (!all || edits)) {
     try {
       git("rev-parse", "--verify", "--quiet", "origin/main");
       base = "origin/main";
@@ -534,7 +550,7 @@ function main() {
     process.exit(2);
   };
 
-  if (args.includes("--edits")) {
+  if (edits) {
     try {
       git("rev-parse", "--verify", "--quiet", base);
     } catch {

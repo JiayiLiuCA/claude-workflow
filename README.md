@@ -49,7 +49,7 @@ Claude Code 项目工作流脚手架：bootstrap 读一份项目简介搭好架�
 
 **全自动需要 T3 Code**：主会话「交给子会话」用的是 T3 Code 的工具（`delegate_task` 等）。在普通 Claude Code 里流程同样能走完，只是每次交出改成主会话请你新开会话跑一句命令（如 `/execute-step N P1`、`/execute-step N review`、`/compress-docs`），跑完回主会话说一声。总会话 `/advance` 只能在 T3 Code 里用：它靠 T3 Code 开会话、收会话的回报。
 
-**PR 由 Claude 合并**：根 `CLAUDE.md`「Git 约定」里有一行「自动合并：已许可」，CI 通过、你验收过的 PR 由 Claude 合并。删掉这一行，就改回每个 PR 你自己合并。
+**PR 由 Claude 合并**：根 `CLAUDE.md`「Git 约定」里有一行「自动合并：已许可」，CI 通过、你验收过的 PR 由 Claude 合并。删掉这一行，就改回每个 PR 你自己合并；自己合并时用 merge commit，不用 squash 或 rebase：流程凭 main 上那个 `Step N Close` commit 与 step 分支是否已合入来认这个 step 合并了没有，squash 之后两样都认不出，下一个 step 会被挡住。
 
 斜杠形式是确定性调用，自然语言形式（`plan step 3`）同样有效，两种都可以在后面追加补充说明。
 
@@ -87,7 +87,7 @@ Claude Code 项目工作流脚手架：bootstrap 读一份项目简介搭好架�
 18. 各层代码规范的「注释与测试」一节照 bootstrap skill 第四步的新版补齐，新增四条：一条行为只在最低一层测全、测试数据要让错的实现失败、只断言「没有」的要有正向断言、过期的测试按 bug 处理。测试检查只按这一节判
 19. OVERVIEW「路线图」开头讲 step 大小的那一句换成新版模板的（按功能拆、装到接近约 6000 行）
 20. 量读入量（先量一次）：在项目根跑 `node scripts/doc-load.test.cjs` 确认通过，再跑 `node scripts/doc-load.cjs --all`，它列出读写代码时自动带进的每一份文档与字符数、带进最多的一个文件、`paths` 匹配不到任何文件或写成裸目录的 rule。把这次的数记下来，第 22 条做完后再量一次
-21. 报警线统一（数见新版 `planning-docs.md`「压缩」开头）：各层代码规范与其他文档同一条线，另有一条管读写单个文件带进的总量；压缩时不再调高，也不给单个文件记例外。`planning-docs.md` 用新版覆盖后，原来调高过的线与记下的例外都不带过来。超线的文件按新版「压缩」一节处理：先压，压不动的拆开（代码规范按第 22 条拆）；拆开后仍超的不删仍在生效的约束，在 PR 里写明哪一份仍超多少
+21. 报警线统一（数见新版 `planning-docs.md`「压缩」开头）：各层代码规范与其他文档同一条线，另有一条管读写单个文件带进的总量；压缩时不再调高，也不给单个文件记例外。`planning-docs.md` 用新版覆盖后，原来调高过的线与记下的例外都不带过来。超线的文件按 compress-docs skill 末尾「压缩的规则」处理：先压，压不动的拆开（代码规范按第 22 条拆）；拆开后仍超的不删仍在生效的约束，在 PR 里写明哪一份仍超多少
 22. 各层代码规范按文件类别拆开：每份 `<layer>.md` 只留改这一层任何文件都要用的（技术选型、类型、错误处理、日志、命名、测试约定、「注释与测试」、「设计稿」）；只在改某一类文件时才用的节（e2e 用例的写法、迁移的写法、测试辅助件的用法、抄下来的 design tokens 与组件清单等）挪进 `<layer>-<主题>.md`，`paths` 只写这类文件，`<layer>.md` 末尾留一句指路，判据见 bootstrap skill 第四步。同时核对每份 `<layer>.md` 的 `paths`：写全这一层的文件（含测试与 e2e 用例），又不盖到别的层，前后端文件在同一个功能目录里的按文件类别写、不写整个功能目录；`paths` 里的裸目录改成 `<目录>/**`。逐份做，每份一个提交，做完派一个不带本会话上下文的 subagent 对照改前版本核对：每一条都还在，挪走的在去处找得到，`paths` 盖得住它管的文件。全部做完再跑一次 `node scripts/doc-load.cjs --all`：前后两次的数写进 commit 正文；仍有文件带进的文档超过单个文件那条线的，按新版「压缩」收窄 `paths` 过宽的那一份；匹配不到文件的 rule 改 `paths` 或删
 23. OVERVIEW 瘦身，三件事各一个提交，写法见新版 `planning-docs.md`「OVERVIEW 与前置提示」。一、路线图里每个 milestone 与 step 条目的「前置提示」行搬进 `docs/planning/MILESTONES/MM-<slug>.md`，每个没完成的 milestone 一份，分「整个 milestone」与各 step 的小节；搬的时候按「压缩」里前置提示文件那一条清理：已落实的删，已成现状的决定写进域笔记、ARCHITECTURE 或「已有功能」后删，哪天改过第几条这类经过不留；做完派一个不带本会话上下文的 subagent 对照改前的 OVERVIEW 核对，每条提示要么在新文件里、要么在它被写进的去处、要么确属已落实。路线图开头的格式注释还在的，换成新版模板的。二、「已有功能」每条压回两三句、不超过新版规定的字数，只留用户现在能做什么与明显的限制；删掉的细节 git 里都在。三、「待决」超过新版规定条数的，把全部条目分成「看起来已落实」「仍未定」「待验收」三类列给你，由你定每条去留，Claude 不自己删。做完跑 `node scripts/doc-load.cjs --all`，它会报 OVERVIEW 各节、「已有功能」每条与「待决」的数
 24. 流程改成了「plan 写完再问、审查在验收之前、验收后自动合并」，并多了总会话。`.gitignore` 加 `.claude/advance.json`；加上新版才有的 `.claude/skills/advance/`；`.claude/rules/review-precedents.md`「范围审查」一节里关于「用户验收」的两条按新版改（审查时用户还没验收）。根 `CLAUDE.md` 换成新版的工作流章节后看两处：「Git 约定」里「自动合并：已许可」一行，不想让 Claude 合并 PR 就删掉；「模型与档位」表按手上能用的模型改。OVERVIEW 路线图的格式注释换成新版的（step 条目多了「先讨论」一行）。改完在项目根跑三个 hook 自测
@@ -320,7 +320,7 @@ backend/app/ocr/        一个功能目录就是一个域
 | 任何会话 | 根 `CLAUDE.md` 与它导入的 ARCHITECTURE（启动时自动）；读到的代码所属功能的域笔记与 rules（自动） |
 | plan | OVERVIEW 中本 step 条目与相关待决、所属 milestone 前置提示文件里「整个 milestone」与本 step 两节、相关代码、新代码受约束的局部规则正文 |
 | execute | 主会话：本 step 文件与 git 记录，收尾时另定点读 OVERVIEW 与前置提示文件里要改的段落。各段：本 step 文件、前面各段的 commit 正文、相关代码、Plan 点名的局部规则正文。审查：本 step 文件、整个 step 的 commit 正文与改动 |
-| 压缩文档 | `doc-load.cjs --all` 报出超线的那几份文档，核对时定点读它们引用的代码 |
+| 压缩文档 | `doc-load.cjs --over --all` 报出超线的那几份文档，核对时定点读它们引用的代码 |
 | roadmap | OVERVIEW、受影响 milestone 的前置提示文件、受影响 step 的 Plan 目标 |
 | hotfix | 不额外预读 |
 | 总会话 | `origin/main` 路线图里各条目的标题与状态、git 记录、自己的状态文件；不读代码 |
@@ -329,7 +329,7 @@ backend/app/ocr/        一个功能目录就是一个域
 
 ### 压缩
 
-文档写的时候不压缩：各段与审查随代码写，超了线照写。execute 主会话在收尾时、合并之前量一次这个 step 改过的文档：逐份数字符，再跑 `node scripts/doc-load.cjs`。这个脚本按 Claude Code 的加载规则算出会话开头固定读进多少、这个 step 改过的代码文件带进哪几份文档各多少字符、带进最多的是哪个文件，另报 OVERVIEW 各节的大小、「已有功能」每条的字符数、「待决」的条数与各份前置提示文件的大小。报警线只有一份，在 `planning-docs.md`「压缩」开头「报警线：…」那一行，脚本带 `--over` 时读这一行判断超没超；下面写的数是默认值。
+文档写的时候不压缩：各段与审查随代码写，超了线照写。execute 主会话在收尾时、合并之前量一次这个 step 改过的文档：跑 `node scripts/doc-load.cjs --over`。这个脚本按 Claude Code 的加载规则算出会话开头固定读进多少、这个 step 改过的代码文件带进哪几份文档各多少字符、带进最多的是哪个文件，另报 OVERVIEW 各节的大小、「已有功能」每条的字符数、「待决」的条数与各份前置提示文件的大小。报警线只有一份，在 `planning-docs.md`「压缩」开头「报警线：…」那一行，脚本带 `--over` 时读这一行判断超没超；下面写的数是默认值。
 
 这个 step 改过的 ARCHITECTURE 超过 1 万字符，或改过的域笔记、局部规则文件、各层代码规范与前置提示文件（每份 8000 字符）超线，或读写单个文件带进的文档超过 4 万字符、其中又有这个 step 改过的：主会话把这几份的名字记在收尾的 commit 里，PR 合并之后把 `/compress-docs` 交给一个子会话压这几份，不问你，也不卡合并。没有超线的 step 不跑；这个 step 没改过的文档不压，哪怕它超线。想把整个项目里超线的都压一遍，手动跑不带参数的 `/compress-docs`。
 
@@ -359,7 +359,7 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 │   │                                # 只在改某一类文件时才用的内容另成一份，如 frontend-e2e.md
 │   ├── hooks/
 │   │   ├── phase-guard.js           # PreToolUse：按阶段拦截越界写入（Write/Edit + Bash/PowerShell 启发式）
-│   │   ├── phase-guard.test.js      # 守卫自测（node 运行，78 用例）
+│   │   ├── phase-guard.test.js      # 守卫自测（node 运行，97 用例）
 │   │   ├── phase-audit.js           # PostToolUse：Bash/PowerShell 之后用 git status 兜底审计
 │   │   ├── phase-audit.test.js      # 审计自测（node 运行，27 用例，需要 git）
 │   │   ├── announce-phase.js        # SessionStart：续接时播报当前阶段、提示重调 skill；新会话只播报、不清标记；认出总会话
@@ -383,9 +383,9 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 │   ├── ci-wait.sh                   # 等 HEAD 这份代码在当前分支上那一轮 CI 的结果（execute / hotfix 调用）
 │   ├── ci-code-hash.sh              # 代码指纹：全部文件去掉不触发 CI 的路径后取 hash，ci-wait 按它找 run
 │   ├── step-status.cjs              # 按 git 报一个 step 做到哪了、该从哪一步接着做；--roadmap 列路线图里没做完的 step（execute / plan / advance 调用）
-│   ├── step-status.test.cjs         # step-status 自测（node 运行，60 用例，需要 git）
+│   ├── step-status.test.cjs         # step-status 自测（node 运行，83 用例，需要 git）
 │   ├── doc-load.cjs                 # 量读写代码时自动读进多少文档；--over 报哪几份超了报警线，--edits 报 execute 改写了哪些已有规范
-│   └── doc-load.test.cjs            # doc-load 自测（node 运行，73 用例，需要 git）
+│   └── doc-load.test.cjs            # doc-load 自测（node 运行，85 用例，需要 git）
 └── .github/ci.yml.example           # CI 模板：推 step 分支与 main 时跑测试、类型检查 / 构建、e2e（bootstrap 实例化为 workflows/ci.yml）
 ```
 
@@ -422,7 +422,7 @@ node .claude/hooks/announce-phase.test.js
 ## 定制
 
 - `CLAUDE.md`：git 约定按团队习惯改，其中「自动合并：已许可」一行删掉就改回每个 PR 你自己合并；「模型与档位」表按手上能用的模型改，只由你改。语言与通用沟通风格（按产品负责人视角汇报、用日常说法）写在用户级 `~/.claude/CLAUDE.md`，换电脑要一起带上；项目里的「沟通风格」只写本流程专用的部分：哪些文档保持技术精确、阶段汇报的顺序与标记
-- `skills/*/SKILL.md`：各阶段步骤可按项目形态微调（如层推进顺序、验收要求）。常调的几个数：plan-step 的 step 上限（约 6000 行）与「一段装得下多少」的参照、execute-step 的代码审查默认档位（`xhigh`）
+- `skills/*/SKILL.md`：各阶段步骤可按项目形态微调（如层推进顺序、验收要求）。常调的几个数：step 上限（约 6000 行，plan-step 与 `docs/planning/OVERVIEW.md`「路线图」开头各写了一处，要一起改）与 plan-step 里「一段装得下多少」的参照、execute-step 的代码审查默认档位（`xhigh`）
 - `.claude/rules/planning-docs.md`：「压缩」开头「报警线：…」那一行的五个数（ARCHITECTURE、每份文档、单个文件带进、「已有功能」每条的字数、「待决」的条数）只由你改，压缩时不调，`doc-load.cjs` 读这一行；域笔记结构也可以按项目调整
 - `.claude/rules/review-precedents.md`：范围审查与测试检查不报的情形，各阶段不自动往里加，由你增删
 - `.claude/settings.json`：commit / PR 的署名通过 Claude Code 的 `attribution` 设置控制
