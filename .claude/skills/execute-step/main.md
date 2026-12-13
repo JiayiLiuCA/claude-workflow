@@ -92,7 +92,7 @@ CI 通过后，从各段与两个 review fixes 的 commit 正文、审查子会�
 
 主会话自己做，交给子会话的只有第 5 条的压缩。开头先清除阶段标记（验收时的修改或 CI 修复停在半路，会留下本会话自己写的 execute 标记；续接时标记是 `compress` 的属于压缩的子会话，不清），第 2 到 4 条不再写：要改的是 OVERVIEW 与前置提示文件，execute 的标记不让改。只做下面写的这几件：域笔记、规范与 ARCHITECTURE 已由各段与审查随代码改好，这里不重写；不写过程记录，过程在 commit 正文里。没有 `Step {N} Execute: 验收通过` 的 commit 不做这一步。
 
-续接时 `git fetch origin` 后重跑 `node scripts/step-status.cjs {N}`，照最后一行「接着做」指的那一条接着做。两处它定不了：
+续接时 `git fetch origin` 后重跑 `node scripts/step-status.cjs {N}`，照最后一行「接着做」指的那一条接着做。三处它定不了：
 
 - PR 开没开：它说从第 5 条或第 6 条接着做时，先看 `gh pr view <本 step 的分支名> --json url,state`（写明分支名）。PR 已经开着的只差合并：建 PR 在压缩之后，第 5 条的压缩做完了或放弃了，不再交出
 - PR 没开、它说从第 5 条接着做：压缩交出过没有按第零步第 7 条认。没找到要压的、被放弃的压缩都不留 commit，这时它一直报「还没做完」：交出过的照第 5 条「子会话结束后」处理，查不到交出的记录就再交出一次，重做不出错
@@ -114,17 +114,17 @@ CI 通过后，从各段与两个 review fixes 的 commit 正文、审查子会�
 5. **这个 step 改过的文档超线了才压缩**：第 4 条脚本最后一行是「要压缩：无」的跳过（续接时看 step-status 的「要压缩」一行）。在本分支上、合并之前压，压缩的 commit 随这个 step 的 PR 进 main。先用一句话告诉用户正在压缩哪几份文档、压完就合并，再同第一步第 1、2 条交出，`task` 写两行：`compress docs <那一行列的文件路径>` 与 `本任务按 skill 在压缩后派只读 subagent 核对`，模型与档位用表里压缩文档那一行。子会话结束后重跑 `node scripts/step-status.cjs {N}`：
    - 它报「压缩：已做完」、`git status` 干净：做完。它最后一条消息里写的仍超线的几份记下来，放进第 8 条的汇报
    - 否则读它的最后一条消息（同第一步第 3 条，还在跑的继续等）：写的是没有要压缩的文档，做完；在问问题的同第一步第 3 条转给用户并把答复发回
-   - 其余停下的不再催，放弃这次压缩，不拦合并：它留下的没提交的修改用 `git stash push -u -m "step-{NN} 压缩没做完"` 收起，清除阶段标记，往下做。哪几份、为什么没压成记下来，放进第 8 条的汇报
+   - 其余停下的不再催，放弃这次压缩，不拦合并：清除阶段标记，它留下的没提交的修改丢掉（交出前工作树是干净的，这些都是它改的文档）：`git status --porcelain` 有输出时才执行 `git stash push -u -m "step-{NN} 压缩没做完" && git stash drop`，没有输出不执行（那时 `stash drop` 丢的是别人的暂存）。然后往下做。哪几份、为什么没压成记下来，放进第 8 条的汇报
 6. **建 PR 并合并**：
    - 第 5 条交出过压缩的，先照第 1 条再做一遍：压缩期间 main 可能进了别的提交
    - 无 origin：根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，直接在本地把分支 merge 进 main；没有时把 PR 正文该写的内容写给用户，经用户确认后再 merge
    - 有 origin：`git push`，后台运行 `bash scripts/ci-wait.sh`（同第三步第 2 条；这份代码的 CI 已经过了的马上返回）确认通过。`gh pr create`，不等用户确认：标题 `Step {N}: <标题>`，正文按根 CLAUDE.md「Git 约定」的 PR 正文，取自第四步的验收汇报、验收时的修改与 commit 正文
-   - 根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，执行 `gh pr merge --merge`（不带 `--admin`），再用 `gh pr view --json state --jq .state` 确认是 `MERGED`。合并不了（有冲突、被分支保护拒绝）：停下，照 GitHub 的报错告诉用户；main 设了必过的检查而只改文档的提交没有检查结果时会被拒：告诉用户可以去掉 CI 配置里的 `paths-ignore`，让只改文档的提交也跑一遍检查。没有那一行：不合并，汇报里写明 PR 等用户合并，要用 merge commit 合并（GitHub 上选 Create a merge commit），不用 squash 或 rebase：那样之后各处认不出这个 step 已经合并，下一个 step 会被挡住
+   - 根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，执行 `gh pr merge --merge`（不带 `--admin`），再用 `gh pr view --json state --jq .state` 确认是 `MERGED`，然后 `git fetch origin`（`gh pr merge` 不更新本地的 `origin/main`：不 fetch，之后的 step-status 与补压都会把这个 step 当成还没合并）。合并不了（有冲突、被分支保护拒绝）：停下，照 GitHub 的报错告诉用户；main 设了必过的检查而只改文档的提交没有检查结果时会被拒：告诉用户可以去掉 CI 配置里的 `paths-ignore`，让只改文档的提交也跑一遍检查。没有那一行：不合并，汇报里写明 PR 等用户合并，要用 merge commit 合并（GitHub 上选 Create a merge commit），不用 squash 或 rebase：那样之后各处认不出这个 step 已经合并，下一个 step 会被挡住
 7. **清空截图目录**：`find "$(git rev-parse --show-toplevel)/.claude/verify" -mindepth 1 -delete 2>/dev/null || true`（目录不存在时跳过）。里面的审美截图与一次性实测产物到这里已用完，目录本身保留
 8. **汇报**，按 CLAUDE.md「沟通风格」的汇报顺序：
    - 结论一句：Step {N} 已合并，附 PR 链接；没有自动合并许可的写 PR 等用户合并；无 origin 的写已合进本地 main
    - 这个 step 给用户带来了什么
    - ⚠️ 遗留各记到了哪个 step；还没验收的行为；第 4 条记下的、验收时的修改改写或删掉的已有规范；压缩之后仍超线的文档；第 5 条没压成的写哪几份、为什么
    - ❓ 第 3 条里要用户定的路线图调整；第 4 条的脚本报「待决」超过上限时，列出最前面的 5 条，请用户定每条是删、做还是留，不自己删
-   - 👉 下一步：第 5 条没压成的先补压，在项目文件夹里新开会话跑 `/compress-docs <那几份文件路径>`（PR 等用户合并的在合并之后跑），压完再开下一个 step。下一个 step 的 `/plan-step`；它已提前 plan 的（本地有它的分支、最新的 Plan commit 以「（待定稿）」结尾），改为在原来的项目文件夹里开新会话跑 `/execute-step`，开头自动定稿；下一个 step 还没拆出的是 `/roadmap 拆 Milestone X`。「待决」里预计由下一个 step 决定的超过 2 条时点名这几项，建议跑 `/plan-step` 时作为特殊关注点先问。PR merge 后可选在 main 打 tag `step-{NN}`
+   - 👉 下一步：第 5 条没压成的先补压，在项目文件夹里新开会话跑 `/compress-docs <那几份文件路径>`，压完再开下一个 step（PR 等用户合并的，合并前跑它会进这个 PR，合并后跑在 main 上压）。下一个 step 的 `/plan-step`；它已提前 plan 的（本地有它的分支、最新的 Plan commit 以「（待定稿）」结尾），改为在原来的项目文件夹里开新会话跑 `/execute-step`，开头自动定稿；下一个 step 还没拆出的是 `/roadmap 拆 Milestone X`。「待决」里预计由下一个 step 决定的超过 2 条时点名这几项，建议跑 `/plan-step` 时作为特殊关注点先问。PR merge 后可选在 main 打 tag `step-{NN}`
 
