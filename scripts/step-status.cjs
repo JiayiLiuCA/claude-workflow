@@ -199,7 +199,7 @@ function status(root, input) {
   st.inRoadmap = idx !== -1;
   st.roadmapStatus = idx === -1 ? null : roadmap.steps[idx].status || null;
   st.before = idx === -1 ? [] : roadmap.steps.slice(0, idx).map((s) => s.n);
-  st.replan = Boolean(st.roadmapStatus && /需重跑 plan/.test(st.roadmapStatus));
+  const marked = Boolean(st.roadmapStatus && /需重跑 plan/.test(st.roadmapStatus));
 
   // 已合并：base 上有它的 Close commit。--grep 按整条说明的每一行找，正文里引到这句话的也会命中：再按标题认一遍
   const closeOnBase =
@@ -227,8 +227,11 @@ function status(root, input) {
   st.branchWorktree = st.branch ? wt.get(st.branch) || null : null;
 
   // 分支上的 commit（不含 merge commit：合入 main 带进来的是别的 step 的）
-  const all = st.branch ? linesOf(git("log", "--no-merges", "--reverse", "--format=%s", `${base}..${st.branch}`)) : [];
-  const kinds = all.map((s) => ({ subject: s.trim(), c: classify(s, n) })).filter((x) => x.c);
+  const all = (st.branch ? linesOf(git("log", "--no-merges", "--reverse", "--format=%H%x09%s", `${base}..${st.branch}`)) : []).map((l) => {
+    const i = l.indexOf("\t");
+    return { hash: l.slice(0, i), subject: l.slice(i + 1).trim() };
+  });
+  const kinds = all.map((x) => ({ ...x, c: classify(x.subject, n) })).filter((x) => x.c);
   const has = (k) => kinds.some((x) => x.c.kind === k);
   const iReview = kinds.findIndex((x) => x.c.kind === "reviewCode");
   // 自由写的 Execute 标题：审查之后的是验收时的修改；审查之前不该有，多半是段或 review fixes 的标题写错了
@@ -261,13 +264,28 @@ function status(root, input) {
   st.acceptanceEdits = after.filter((x) => x.c.kind === "acceptanceEdit").length;
   st.acceptanceReviewed = lastEdit !== -1 && after.slice(lastEdit + 1).some((x) => x.c.kind === "reviewAcceptance");
 
-  // 分支是照另一个 step 没合并的代码开的（提前 plan）；那个 step 后来回滚了，这份 plan 就作废
+  // 分支是照另一个 step 没合并的代码开的（提前 plan），那个 step 后来回滚了，这份 plan 就作废。
+  // 按 commit 认，不按分支名认：分支上带着某个留底分支（attempt/step-*）里的 commit，就是照被回滚的那一版开的；
+  // 那个 step 重新 plan、重做并合并之后分支名又有了，旧的 commit 仍然只在留底分支里
   st.staleFrom = null;
-  for (const s of all) {
-    const m = /^Step 0*(\d+[a-z]?) Execute[:：]/.exec(s.trim());
-    if (!m || m[1] === n) continue;
-    const other = padStep(m[1]);
-    if (!branchesLike(git, `feat/step-${other}-*`).length && branchesLike(git, `attempt/step-${other}-*`).length) st.staleFrom = m[1];
+  if (st.branch) {
+    const mine = new Set(all.map((x) => x.hash));
+    for (const a of branchesLike(git, "attempt/step-*")) {
+      const m = /^attempt\/step-0*(\d+[a-z]?)-/.exec(a);
+      if (!m || m[1] === n) continue;
+      if (linesOf(git("rev-list", "--no-merges", `${base}..${a}`)).some((h) => mine.has(h))) st.staleFrom = m[1];
+    }
+  }
+
+  // 路线图标了「需重跑 plan」：只在还没开始写代码、标了之后又没有重做过 plan 时才拦。
+  // 重做过没有，看分支上最新的 Plan commit 是不是在「标上去的那个 commit」之后（定稿会先合入 base）
+  st.replan = false;
+  if (marked && !st.merged && !st.executeStarted) {
+    const statusAt = (rev) => (parseRoadmap(git("show", `${rev}:docs/planning/OVERVIEW.md`)).steps.find((x) => x.n === n) || {}).status || "";
+    const touched = linesOf(git("log", "-60", "--format=%H", base, "--", "docs/planning/OVERVIEW.md"));
+    const markedAt = touched.find((c) => /需重跑 plan/.test(statusAt(c)) && !/需重跑 plan/.test(statusAt(`${c}^`)));
+    const lastPlan = plans.length ? plans[plans.length - 1].hash : null;
+    st.replan = !(markedAt && lastPlan && git("merge-base", "--is-ancestor", markedAt, lastPlan) !== null);
   }
 
   // 工作树
@@ -308,7 +326,7 @@ function status(root, input) {
  */
 function caveats(st) {
   const out = [];
-  if (st.replan && !st.merged) out.push("路线图把这个 step 标了「需重跑 plan」：先问用户是重做 plan（/plan-step）还是照现在的 Plan 做");
+  if (st.replan) out.push("路线图把这个 step 标了「需重跑 plan」，之后还没有重做过：先问用户是重做 plan（/plan-step）还是照现在的 Plan 做");
   if (st.tree.onStepBranch || st.merged) {
     if (st.tree.merging) out.push("合并停在半路：先把合入 main 的冲突合完、提交（main.md 第三步第 1 条）");
     if (st.tree.marker) out.push(`工作树有阶段标记 ${st.tree.marker}：多半有子会话在做或停着，先照 main.md 第零步「那件事已经交出过的，不重新交出」一条确认`);

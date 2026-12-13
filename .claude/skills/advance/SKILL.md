@@ -66,7 +66,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
    - plan 会话：step 的 plan 是已定稿或待定稿，它也回报过（刚 commit 还没回报的，它还要清标记、让出分支，等它回报）
    - execute 会话：step 已合并，它回报过「已合并」（刚合并还没回报的，它可能还在等压缩文档的子会话，等它回报）。它最后回报的是「PR 等用户合并」的不一样：它不会再被叫起来，step 一合并就算做完；这时 `node scripts/step-status.cjs <N>` 报「要压缩」列了文件、压缩还没做完的，往 `pending` 记一条 `compress：<那几份文件>`
    - execute 会话回报了「已回滚」（验收时用户不收，本地已经没有 `feat/step-{NN}-*` 分支）：删掉这一项，`standing` 记一条「Step {N} 已回滚，等用户说怎么重做」；`threads` 里下一个 step 的 plan 会话也删掉（它的 plan 是照被回滚的代码写的，作废了），告诉用户
-   - `roadmap` 与 `hotfix` 会话：回报过「做完了」或「没做成」；没做成的把原因告诉用户
+   - `roadmap`、`hotfix` 与 `compress` 会话：回报过「做完了」或「没做成」；没做成的把原因告诉用户
    - 会话读不到了（被用户删了）：删掉这一项，告诉用户；它的 step 照 git 的状态接着排
 
    没做完的定 `state`：
@@ -91,7 +91,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 确认后：
 
 3. 当前 step 的 plan 已定稿：开它的 **execute**。`pending` 里的事等它合并后再做：这时改路线图，改不到这份已经定稿的 plan。例外：路线图里它已经被标了「需重跑 plan」（用户在别处改过路线图）的不开，告诉用户这份 plan 要先重做，问是现在开 plan 会话重做（`plan step {N}`，第一行后面接「路线图改过，重做受影响的部分」），还是照现在的 plan 做；回答记进 `standing`，之后不再问
-4. `pending` 不为空，`threads` 里又没有当前 step 的 plan 会话：开第一条对应的 `roadmap` 或 `hotfix` 会话，开出后从 `pending` 删掉这一条。当前 step 的提前 plan 还在做的先照第 6 条等它：路线图在它定稿前后改，它都接不上
+4. `pending` 不为空，`threads` 里又没有当前 step 的 plan 会话：开第一条对应的 `roadmap`、`hotfix` 或 `compress` 会话，开出后从 `pending` 删掉这一条。当前 step 的提前 plan 还在做的先照第 6 条等它：路线图在它定稿前后改，它都接不上
 5. 没有当前 step：路线图走完了，或下一个 milestone 还没拆出 step。告诉用户；要接着做，在本会话说一声拆哪个 milestone，按下文记进 `pending`
 6. 当前 step 的 plan 还没开始，或写到一半而用户让本会话接手：`threads` 里有它的 plan 会话（提前 plan 还在另一份代码副本里做）就等，没有就开它的 **plan**
 7. 当前 step 的 plan 是待定稿：开它的 **execute**，它开头会定稿（路线图里它被标了「需重跑 plan」的，定稿时会问用户）

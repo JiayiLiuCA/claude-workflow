@@ -428,7 +428,8 @@ function formatOver(o, limits, scopeName, count, overview) {
  * base..HEAD 里 `Step N Execute:` 的 commit（不含 merge commit：合入 main 带进来的是别的 step 的改动）对 .claude/rules/ 与
  * ARCHITECTURE 的改动里，删掉或改写了哪些「第一个 Execute commit 之前就有」的行。
  * 一行算不算真的没了，按份数比：全部文档里这一行现在的份数不少于之前的，是换了位置、挪到了别的文档或只改了缩进，只计数；
- * 少了才列出来。两份规范里原来各有一行、删掉其中一份的，照样列。文件改名按删掉旧的、加上新的看。
+ * 少了才列出来。两份规范里原来各有一行、删掉其中一份的，照样列；文件只是改名的不算，改名之后再删条目照样列。
+ * commit 清单带 --no-merges：merge commit 的 diff 是另一种格式，这里不解析；合入 main 时解冲突顺手删掉的条目不在这里报。
  * 只列候选：Plan 或决议里有没有依据，由范围审查判断。
  */
 function ruleEdits(git, root, base, tracked) {
@@ -461,8 +462,8 @@ function ruleEdits(git, root, base, tracked) {
   for (const [hash, subject] of commits) {
     let diff = "";
     try {
-      // 前缀与改名的显示方式写死：用户配了 diff.noprefix、diff.renames 时照样认得出文件
-      diff = git("show", "--format=", "-U0", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", hash, "--", ".claude/rules", "docs/planning/ARCHITECTURE.md");
+      // 前缀与改名的显示方式写死（-M：只是改名的不出改动段），用户配了 diff.noprefix、diff.renames=false 时结果一样
+      diff = git("show", "--format=", "-U0", "--no-color", "--no-ext-diff", "-M", "--src-prefix=a/", "--dst-prefix=b/", hash, "--", ".claude/rules", "docs/planning/ARCHITECTURE.md");
     } catch {}
     let file = null;
     let hunk = null;

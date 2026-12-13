@@ -107,13 +107,13 @@ CI 通过后，从各段与两个 review fixes 的 commit 正文、审查子会�
    - **路线图**：删掉 Step {N} 的条目，所属 milestone 的状态跟着改（step 全部做完且没有「待拆」的改为「已完成（{日期}，Step x–y）」）
    - **前置提示**：删掉 Step {N} 的小节（它的提示已由 plan 用过）。第 2 条收集的「遗留」与对后续 step 的影响逐条记给目标 step，「plan 须纳入：加 <检查>」的记给下一个 step。写成后面的 plan 拿来就能用的结论，不写经过
    - **待决**：本 step 决定了的删掉；还没验收的行为记成「待验收」
-   - **已有功能**：本 step 让用户能做的事变了的，更新或新增那一条；第 4 条的脚本报哪一条超了字数的，压回两三句
+   - **已有功能**：本 step 让用户能做的事变了的，更新或新增那一条
    - **后面的 step 还成不成立**：只看第 2 条收集到的事，不逐条重审路线图。某一条让后面某个 step 的目标、范围或依赖不成立的：事实写进它的前置提示；它已经 plan 过的（`node scripts/step-status.cjs <它的编号>` 报 plan 待定稿或已定稿；路线图里的状态要到它合并前才更新，不凭那里认），把路线图里它的状态改成「需重跑 plan」。条目的目标、范围与先后不在这里改，在第 8 条的汇报里列为 ❓，建议 `/roadmap`
-4. **量这个 step 改过的文档，commit**：跑 `node scripts/doc-load.cjs --over`。它列出这个 step 改过（含第 3 条刚改的、还没跟踪的新文件）又超了报警线的文档，这个 step 没改过的不算，哪怕它超线：那是整个项目的事，由用户手动跑 `/compress-docs`。最后一行是 `要压缩：<文件路径>` 或 `要压缩：无`。再跑一次 `node scripts/doc-load.cjs --edits`：比第四步汇报时多出来的（验收时的修改改写或删掉的已有规范），记下来放进第 8 条汇报的 ⚠️。commit `Step {N} Close: <标题>`，正文写每条「遗留」记到了哪、路线图里改了哪些状态与原因；脚本最后一行不是「无」的，原样抄在正文末尾
+4. **量这个 step 改过的文档，commit**：跑 `node scripts/doc-load.cjs --over`。它列出这个 step 改过（含第 3 条刚改的、还没跟踪的新文件）又超了报警线的文档，这个 step 没改过的不算，哪怕它超线：那是整个项目的事，由用户手动跑 `/compress-docs`。最后一行是 `要压缩：<文件路径>` 或 `要压缩：无`；它报「已有功能」哪一条超了字数的，回 OVERVIEW 把那一条压回两三句。再跑一次 `node scripts/doc-load.cjs --edits`：比第四步汇报时多出来的（验收时的修改改写或删掉的已有规范），记下来放进第 8 条汇报的 ⚠️。commit `Step {N} Close: <标题>`，正文写每条「遗留」记到了哪、路线图里改了哪些状态与原因；脚本最后一行不是「无」的，原样抄在正文末尾
 5. **建 PR 并合并**：
    - 无 origin：根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，直接在本地把分支 merge 进 main；没有时把 PR 正文该写的内容写给用户，经用户确认后再 merge
    - 有 origin：`git push`，后台运行 `bash scripts/ci-wait.sh`（同第三步第 2 条；这份代码的 CI 已经过了的马上返回）确认通过。`gh pr create`，不等用户确认：标题 `Step {N}: <标题>`，正文按根 CLAUDE.md「Git 约定」的 PR 正文，取自第四步的验收汇报、验收时的修改与 commit 正文
-   - 根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，执行 `gh pr merge --merge`（不带 `--admin`），再用 `gh pr view --json state --jq .state` 确认是 `MERGED`。合并不了（有冲突、被分支保护拒绝）：停下，照 GitHub 的报错告诉用户；main 设了必过的检查而只改文档的提交没有检查结果时会被拒，办法见 README「定制」。没有那一行：不合并，汇报里写明 PR 等用户合并
+   - 根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时，执行 `gh pr merge --merge`（不带 `--admin`），再用 `gh pr view --json state --jq .state` 确认是 `MERGED`。合并不了（有冲突、被分支保护拒绝）：停下，照 GitHub 的报错告诉用户；main 设了必过的检查而只改文档的提交没有检查结果时会被拒，办法见 README「定制」。没有那一行：不合并，汇报里写明 PR 等用户合并，要用 merge commit 合并（GitHub 上选 Create a merge commit），不用 squash 或 rebase：那样之后各处认不出这个 step 已经合并，下一个 step 会被挡住
 6. **清空截图目录**：`find "$(git rev-parse --show-toplevel)/.claude/verify" -mindepth 1 -delete 2>/dev/null || true`（目录不存在时跳过）。里面的审美截图与一次性实测产物到这里已用完，目录本身保留
 7. **这个 step 改过的文档超线了才压缩**（合并之后做；PR 在等用户合并的不做，汇报里写明合并后跑哪一句）：`git fetch origin` 后重跑 `node scripts/step-status.cjs {N}`（`gh pr merge` 不会更新本地的 `origin/main`，不 fetch 它会报还没合并），看「要压缩」一行
    - 「无」：往下做

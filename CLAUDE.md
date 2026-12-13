@@ -76,7 +76,8 @@ Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答�
 
 - 每个 step 一个分支 `feat/step-NN-<slug>`（NN 补零到两位；中途插入的 step 带字母后缀，如 `feat/step-10a-<slug>`、`Step 10a Plan: …`），从 `origin/main` 创建；上一个 step 审查做完、还没合并时可以从它的本地分支创建、提前 plan，条件由 plan-step 判断。execute 只在上一个 step merge 后开始；CI 在 step 分支上跑，通过、用户验收之后建 PR 合回 main，merge 后可选打 tag `step-NN`；验收时回滚的 step，分支改名为 `attempt/step-NN-<slug>` 留底，不合并
 - 比较与同步一律以 `origin/main` 为基准：PR 在 GitHub 上 merge 后本地 main 不会自动更新
-- **自动合并**：已许可。CI 通过的 PR 由 Claude 用 `gh pr merge --merge` 合并，不等用户点；用户已经验收过的才会走到这一步。删掉这一行，就改回每个 PR 由用户自己合并：要用 merge commit 合并，不用 squash 或 rebase（各处凭 main 上那个 `Step N Close:` commit 与 step 分支是否已合入，来认这个 step 合并了没有）
+- **自动合并**：已许可。CI 通过的 PR 由 Claude 用 `gh pr merge --merge` 合并，不等用户点；用户已经验收过的才会走到这一步。删掉这一行，就改回每个 PR 由用户自己合并
+- PR 一律用 merge commit 合并，不用 squash 或 rebase，用户自己合并时也一样：各处凭 main 上那个 `Step N Close:` commit 与 step 分支是否已合入，来认这个 step 合并了没有
 - 阶段 commit：`Step N Plan|Execute: <标题>`，execute 的各段加 `（Pk）`，不分段的是 `（P1）`；execute 正文固定四段：偏离 / 临场决策 / 遗留 / 验收。收尾时记路线图与前置提示的那个 commit 是 `Step N Close: <标题>`，每个 step 一个：各处凭 `origin/main` 上有没有它判断这个 step 合并了没有
 - PR 正文：写给核对合并的人，用产品语言，分段与「沟通风格」的汇报顺序一致，各段一两行，没有内容的段不写，不重复 commit 清单：一句话结论（合并后用户能做什么）；用户能看到什么不同；和计划不一样的地方；✅ 验收（测试通过数、用户亲自看过的项）；⚠️ 合并风险与遗留（能否直接撤回、可能受影响的功能、遗留去了哪个 step）
 - 其他：`Bootstrap: …`、`Hotfix: …`、`Roadmap: …`、`Workflow: …`（改流程与说明文件本身：`.claude/` 下的 skills、hooks、rules 与本文件，以及整理 planning 文档与域笔记），默认直接在 main：提交前快进到 `origin/main`，提交后 push（main 受保护则分支 + PR）。改了路线图的 commit，正文写原因
