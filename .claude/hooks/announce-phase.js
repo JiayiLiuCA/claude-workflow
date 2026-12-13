@@ -5,7 +5,7 @@
  *   node announce-phase.js        matcher resume|compact：本会话续接 / 压缩，提示重新调用阶段 skill
  *   node announce-phase.js new    matcher startup|clear：新会话，标记多半属于同一工作树里别的会话
  *
- * 标记是整个工作树共用的。execute 主会话把段、审查或收尾交给子会话后，标记是子会话写的；
+ * 标记是整个工作树共用的。execute 主会话把段、审查或压缩文档交给子会话后，标记是子会话写的；
  * 这时用户在同一工作树里新开会话（或 /clear），若在会话开头清标记，会把子会话的标记删掉，
  * 子会话从此失去 phase-guard 的保护。所以新会话只播报、不清除；确认是已结束会话留下的残留后才由会话手动 rm。
  * 主会话在等子会话时隔一阵再被唤起就是 resume，所以续接的播报写明这种情况不照标记调用。
@@ -17,8 +17,8 @@
 const fs = require("fs");
 const path = require("path");
 
-const SKILL = { plan: "plan-step", execute: "execute-step", close: "close-step", roadmap: "roadmap" };
-const NAME = { plan: "Plan", execute: "Execute", close: "Close", roadmap: "Roadmap" };
+const SKILL = { plan: "plan-step", execute: "execute-step", roadmap: "roadmap", compress: "compress-docs" };
+const NAME = { plan: "Plan", execute: "Execute", roadmap: "Roadmap", compress: "压缩文档" };
 const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 const isNew = process.argv[2] === "new";
 
@@ -68,14 +68,14 @@ if (!SKILL[phase]) process.exit(0);
 
 const rule =
   phase === "execute"
-    ? "禁止写 docs/planning/ 与 .claude/rules/（功能目录下的 CLAUDE.md 域笔记可写），hook 仍在强制"
+    ? "禁止写 step 文件、OVERVIEW、前置提示文件（docs/planning/ 下除 ARCHITECTURE.md 之外的）与流程自带的两份规则 .claude/rules/planning-docs.md、review-precedents.md；项目自己的规范与局部规则、ARCHITECTURE.md 与功能目录下的 CLAUDE.md 域笔记可写，hook 仍在强制"
     : "只允许写 docs/planning/、.claude/rules/ 与功能目录下的 CLAUDE.md 域笔记，hook 仍在强制";
 
 if (isNew) {
   console.log(
     `[workflow] 本会话是新会话，工作树已有阶段标记 ${NAME[phase]}（.claude/workflow-phase）。` +
       `它多半属于在这个工作树里还在跑或停下等答复的另一个会话（如 execute 主会话交出的子会话），新会话开头不清它。` +
-      `本会话是 execute 主会话交出的子会话（task 为 execute step N Pk、execute step N review、close step N、plan step N 定稿或 plan step N 修订）时：` +
+      `本会话是 execute 主会话交出的子会话（task 为 execute step N Pk、execute step N review、compress docs、plan step N 定稿或 plan step N 修订）时：` +
       `主会话交出前已确认没有别的会话在用这个工作树，标记是之前留下的，照 skill 写入自己的标记接着做。` +
       `其余情况下，在这个工作树里切分支、写阶段标记或改文件之前，先确认那个会话已经结束（拿不准就问用户）；` +
       `别的工作要并行做，在另一份代码副本（git worktree）里开会话。` +
@@ -84,10 +84,10 @@ if (isNew) {
   process.exit(0);
 }
 
-// execute 主会话在等子会话时：close 的标记是收尾子会话的，plan 的标记是定稿子会话的，execute 的标记可能是某一段或审查子会话的
+// execute 主会话在等子会话时：compress 的标记是压缩文档子会话的，plan 的标记是定稿子会话的，execute 的标记可能是某一段或审查子会话的
 const delegated =
-  phase === "close"
-    ? "本会话是把收尾交给了子会话、正在等它的 execute 主会话时：标记是子会话的，不调用 /close-step、不清标记，重新调用 /execute-step（带上原来的全部参数）按其第零步接着做。不是的话，"
+  phase === "compress"
+    ? "本会话是把压缩文档交给了子会话、正在等它的 execute 主会话时：标记是子会话的，不调用 /compress-docs、不清标记，重新调用 /execute-step（带上原来的全部参数）按其第零步接着做。不是的话，"
     : phase === "execute"
       ? "本会话是把某一段或审查交给了子会话、正在等它的主会话时：标记是子会话的，不清标记。"
       : phase === "plan"

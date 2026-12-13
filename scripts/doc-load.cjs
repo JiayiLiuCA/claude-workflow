@@ -1,9 +1,14 @@
 #!/usr/bin/env node
 /**
- * doc-load.cjs — 量「读写代码时自动读进多少文档」。只报数、不判断：报警线写在 .claude/rules/planning-docs.md「压缩」，只在那一处改。
- * 用法：node scripts/doc-load.cjs [base]   本分支相对 base 改过的代码文件（base 缺省 origin/main，没有 origin 时 main）
- *       node scripts/doc-load.cjs --all    全部已跟踪的代码文件（升级、整理文档时用）
- * 用它的：close-step 第四步（取 OVERVIEW 的数）与第五步。自测：node scripts/doc-load.test.cjs
+ * doc-load.cjs — 量「读写代码时自动读进多少文档」，并回答两个只看 git 就能定的问题。
+ * 用法：node scripts/doc-load.cjs [base]          本分支相对 base 改过的代码文件带进多少文档（base 缺省 origin/main，没有 origin 时 main）
+ *       node scripts/doc-load.cjs --all           全部已跟踪的代码文件（升级、整理文档时用）
+ *       node scripts/doc-load.cjs --over [base]   这个 step 改过的文档里哪几份超了报警线；最后一行「要压缩：…」
+ *       node scripts/doc-load.cjs --over --all    整个项目里超线的
+ *       node scripts/doc-load.cjs --edits [base]  这个 step 的 Execute commit 改写或删掉了哪些原来就有的规范条目
+ * 报警线只有一份：.claude/rules/planning-docs.md「压缩」开头「报警线：…」那一行，只由用户改，本脚本读那一行。
+ * 用它的：execute-step 的审查第四步（核对 paths）、主会话第四步与第六步（--edits、--over，取「待决」的条数）、
+ *   scope-review（--edits）、compress-docs（--over --all）。自测：node scripts/doc-load.test.cjs
  *
  * 按 Claude Code 的加载规则算，不读会话记录（记录格式没有文档保证，子会话的记录也不在同一处）：
  * - 开头固定读进：根 CLAUDE.md、.claude/CLAUDE.md、它们用 @路径 导入的文件、.claude/rules/ 下没有 paths 的 rule。
@@ -12,7 +17,7 @@
  *   ci.yml 的 paths-ignore 是同一份清单，改一处要改另两处（isCode）。
  * 只按改过的文件算：会话还会读没改的文件，实际读进的不少于这里报的。拿一份真实会话记录核对过，按它碰过的文件算出的
  * 每一份都在记录里；记录里多出的是经 Bash 读到的文件带进的。
- * 另报不自动读进、但有上限的两样（上限在 planning-docs「OVERVIEW 与前置提示」）：OVERVIEW 各节、「已有功能」每条的字符数与
+ * 另报不自动读进、但有上限的两样（上限在 planning-docs「压缩」开头的报警线里）：OVERVIEW 各节、「已有功能」每条的字符数与
  * 「待决」的条数；docs/planning/MILESTONES/ 下各份前置提示文件的字符数。
  * 字符数与 `wc -m` 一致（按 Unicode 字符，含 frontmatter）。
  * 扩展名用 .cjs：项目根 package.json 设了 "type": "module" 时照常按 CommonJS 加载。
@@ -355,40 +360,242 @@ function format(result, scope) {
   return lines.join("\n");
 }
 
+const WORKFLOW_RULES = new Set([".claude/rules/planning-docs.md", ".claude/rules/review-precedents.md"]);
+/** 有报警线的文档：ARCHITECTURE、前置提示文件、项目自己的 rule、域笔记。流程自带的两份 rule 不归 step 改，不算。 */
+const isDoc = (f) =>
+  f === "docs/planning/ARCHITECTURE.md" ||
+  /^docs\/planning\/MILESTONES\/.+\.md$/.test(f) ||
+  (/^\.claude\/rules\/.+\.md$/.test(f) && !WORKFLOW_RULES.has(f)) ||
+  (/\/CLAUDE\.md$/.test(f) && f !== ".claude/CLAUDE.md");
+
+/** 报警线：planning-docs「压缩」开头的那一行。读不到返回 null。 */
+function readLimits(root) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(root, ".claude/rules/planning-docs.md"), "utf8");
+  } catch {
+    return null;
+  }
+  const m = /报警线[：:]\s*ARCHITECTURE=(\d+)\s+每份文档=(\d+)\s+单个文件带进=(\d+)\s+已有功能每条=(\d+)\s+待决条数=(\d+)/.exec(text);
+  return m ? { architecture: +m[1], doc: +m[2], perFile: +m[3], feature: +m[4], pending: +m[5] } : null;
+}
+
+/**
+ * docs 里哪几份要压缩。docs：要看的文档（这个 step 改过的，或整个项目的）；result：measure() 对同一范围代码文件的结果。
+ * 带进最多的那个文件超过单个文件的线时，只算它带进的、又在 docs 里的几份。
+ */
+function overLimits(root, docs, result, limits) {
+  const set = new Set(docs);
+  const size = (f) => {
+    try {
+      return chars(fs.readFileSync(path.join(root, f), "utf8"));
+    } catch {
+      return 0;
+    }
+  };
+  const over = docs
+    .map((f) => ({ file: f, size: size(f), limit: f === "docs/planning/ARCHITECTURE.md" ? limits.architecture : limits.doc }))
+    .filter((d) => d.size > d.limit)
+    .sort((a, b) => b.size - a.size || a.file.localeCompare(b.file));
+  const h = result.heaviest;
+  const heavy = h && h.total > limits.perFile ? { file: h.file, total: h.total, docs: h.docs.map((d) => d.file).filter((f) => set.has(f)) } : null;
+  const dead = result.dead.filter((f) => set.has(f));
+  const bare = result.bareDirs.filter((s) => set.has(s.split("（")[0]));
+  const names = [...new Set([...over.map((d) => d.file), ...(heavy ? heavy.docs : []), ...dead, ...bare.map((s) => s.split("（")[0])])];
+  return { over, heavy, dead, bare, names };
+}
+
+function formatOver(o, limits, scopeName, count, overview) {
+  const out = [
+    `报警线：ARCHITECTURE ${limits.architecture}；每份文档 ${limits.doc}；单个文件带进 ${limits.perFile}；已有功能每条 ${limits.feature}；待决 ${limits.pending} 条（.claude/rules/planning-docs.md「压缩」开头那一行）`,
+    `${scopeName} ${count} 份`,
+  ];
+  out.push(o.over.length ? "超线：" : "超线：无");
+  for (const d of o.over) out.push(`${String(d.size).padStart(8)}/${d.limit}  ${d.file}`);
+  if (o.heavy) out.push(`带进最多的一个文件 ${o.heavy.file} 带进 ${o.heavy.total}，超过 ${limits.perFile}；其中在本次范围里的：${o.heavy.docs.join("、") || "没有（不算）"}`);
+  if (o.dead.length) out.push(`paths 匹配不到任何已跟踪文件的 rule：${o.dead.join("、")}`);
+  if (o.bare.length) out.push(`paths 写成目录、没带 /** 的：${o.bare.join("、")}`);
+  if (overview) {
+    const long = overview.features.filter((f) => f.size > limits.feature);
+    if (long.length) out.push(`「已有功能」超过 ${limits.feature} 字符的条目：${long.map((f) => `${f.name} ${f.size}`).join("、")}`);
+    out.push(`「待决」${overview.pending} 条${overview.pending > limits.pending ? `，超过 ${limits.pending} 条` : ""}`);
+  }
+  out.push(`要压缩：${o.names.join(" ") || "无"}`);
+  return out.join("\n");
+}
+
+/**
+ * base..HEAD 里 `Step N Execute:` 的 commit（不含 merge commit：合入 main 带进来的是别的 step 的改动）对 .claude/rules/ 与
+ * ARCHITECTURE 的改动里，删掉或改写了哪些「第一个 Execute commit 之前就有」的行。
+ * 一行算不算真的没了，按份数比：全部文档里这一行现在的份数不少于之前的，是换了位置、挪到了别的文档或只改了缩进，只计数；
+ * 少了才列出来。两份规范里原来各有一行、删掉其中一份的，照样列；文件只是改名的不算，改名之后再删条目照样列。
+ * commit 清单带 --no-merges：merge commit 的 diff 是另一种格式，这里不解析；合入 main 时解冲突顺手删掉的条目不在这里报。
+ * 只列候选：Plan 或决议里有没有依据，由范围审查判断。
+ */
+function ruleEdits(git, root, base, tracked) {
+  const lines = (s) => s.split("\n").filter(Boolean);
+  const commits = lines(git("log", "--no-merges", "--reverse", "--format=%H%x09%s", `${base}..HEAD`))
+    .map((l) => l.split("\t"))
+    .filter(([, subject]) => /^\s*Step \S+ Execute[:：]/.test(subject || ""));
+  if (!commits.length) return { commits: 0, edits: [], moved: 0 };
+  const pre = `${commits[0][0]}^`;
+  const isAnyDoc = (f) => isDoc(f) || WORKFLOW_RULES.has(f);
+  const count = (map, line) => map.get(line) || 0;
+  const add = (map, text) => {
+    for (const l of text.split("\n")) if (l.trim()) map.set(l.trim(), count(map, l.trim()) + 1);
+  };
+  const before = new Map();
+  for (const f of lines(git("ls-tree", "-r", "--name-only", pre)).filter(isAnyDoc)) {
+    try {
+      add(before, git("show", `${pre}:${f}`));
+    } catch {}
+  }
+  const now = new Map();
+  for (const f of tracked.filter(isAnyDoc)) {
+    try {
+      add(now, fs.readFileSync(path.join(root, f), "utf8"));
+    } catch {}
+  }
+  const TRIVIAL = /^(---|paths\s*:)$/; // frontmatter 的框架行：整份文件删掉时不逐行报
+  const edits = [];
+  let moved = 0;
+  for (const [hash, subject] of commits) {
+    let diff = "";
+    try {
+      // 前缀与改名的显示方式写死（-M：只是改名的不出改动段），用户配了 diff.noprefix、diff.renames=false 时结果一样
+      diff = git("show", "--format=", "-U0", "--no-color", "--no-ext-diff", "-M", "--src-prefix=a/", "--dst-prefix=b/", hash, "--", ".claude/rules", "docs/planning/ARCHITECTURE.md");
+    } catch {}
+    let file = null;
+    let hunk = null;
+    let inHeader = false;
+    const flush = () => {
+      if (hunk && file && !WORKFLOW_RULES.has(file)) {
+        // git 把挨着的改动并成一段，段里的旧行与新行不是一一对应的：按段报，不逐行配对
+        const old = [];
+        for (const line of hunk.removed.map((l) => l.trim()).filter((l) => l && !TRIVIAL.test(l))) {
+          if (!before.has(line)) continue; // 这个 step 自己加的行
+          if (count(now, line) >= count(before, line)) moved++;
+          else old.push(line);
+        }
+        if (old.length) edits.push({ file, hash: hash.slice(0, 7), subject: subject.trim(), old, now: hunk.added.map((l) => l.trim()).filter(Boolean) });
+      }
+      hunk = null;
+    };
+    for (const line of diff.split("\n")) {
+      if (line.startsWith("diff --git ")) {
+        flush();
+        file = null;
+        inHeader = true;
+      } else if (inHeader && line.startsWith("--- ")) {
+        // 文件头只在 diff --git 之后、第一个 @@ 之前认：被删的行以 "-- " 开头时 diff 里也是 "--- …"
+        if (line.startsWith("--- a/")) file = line.slice(6).replace(/\t$/, "");
+      } else if (inHeader && line.startsWith("+++ ")) {
+        if (!file && line.startsWith("+++ b/")) file = line.slice(6).replace(/\t$/, "");
+      } else if (line.startsWith("@@")) {
+        flush();
+        inHeader = false;
+        hunk = { removed: [], added: [] };
+      } else if (hunk && line.startsWith("-")) hunk.removed.push(line.slice(1));
+      else if (hunk && line.startsWith("+")) hunk.added.push(line.slice(1));
+    }
+    flush();
+  }
+  return { commits: commits.length, edits, moved };
+}
+
+function formatEdits(r) {
+  if (!r.commits) return "没有 `Step N Execute:` 的 commit。";
+  const tail = r.moved ? `（另有 ${r.moved} 行只是换了位置、挪到了别的文档或改了缩进，没列）` : "";
+  if (!r.edits.length) return `Execute commit 没有改写或删掉原来就有的规范条目${tail}`;
+  const cut = (s) => (chars(s) > 300 ? [...s].slice(0, 300).join("") + "…" : s);
+  const count = r.edits.reduce((n, e) => n + e.old.length, 0);
+  const out = [`Execute commit 改写或删掉了 ${count} 行原来就有的规范条目${tail}，Plan 或决议里有没有依据要逐条看：`];
+  let last = "";
+  for (const e of r.edits) {
+    const head = `${e.file}［${e.hash} ${e.subject}］`;
+    if (head !== last) out.push(head);
+    last = head;
+    for (const line of e.old) out.push(`  - 原来：${cut(line)}`);
+    if (e.now.length) for (const line of e.now) out.push(`    这个 commit 把这一处改成了：${cut(line)}`);
+    else out.push("    这一处删掉了，没有换成别的");
+  }
+  return out.join("\n");
+}
+
 function main() {
-  const git = (...args) => execFileSync("git", ["-c", "core.quotePath=false", ...args], { encoding: "utf8" });
+  // 不受用户 git 配置影响；输出大的仓库（几万个文件）默认 1 MiB 的缓冲装不下
+  const git = (...args) =>
+    execFileSync("git", ["-c", "core.quotePath=false", "-c", "i18n.logOutputEncoding=UTF-8", "-c", "log.showSignature=false", ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 512 * 1024 * 1024,
+    });
   const lines = (s) => s.split("\n").filter(Boolean);
   const root = git("rev-parse", "--show-toplevel").trim();
   process.chdir(root);
   const tracked = lines(git("ls-files"));
-  const arg = process.argv[2];
+  const args = process.argv.slice(2);
+  const all = args.includes("--all");
+  const edits = args.includes("--edits");
+  let base = args.find((a) => !a.startsWith("--"));
+  if (!base && (!all || edits)) {
+    try {
+      git("rev-parse", "--verify", "--quiet", "origin/main");
+      base = "origin/main";
+    } catch {
+      base = "main";
+    }
+  }
+  const noRef = () => {
+    console.error(`doc-load: 取不到相对 ${base} 的改动，确认这个 ref 存在。`);
+    process.exit(2);
+  };
+
+  if (edits) {
+    try {
+      git("rev-parse", "--verify", "--quiet", base);
+    } catch {
+      noRef();
+    }
+    console.log(formatEdits(ruleEdits(git, root, base, tracked)));
+    return;
+  }
+
   let files;
   let scope;
-  if (arg === "--all") {
+  if (all) {
     files = tracked.filter(isCode);
     scope = { some: "全部已跟踪的", none: "没有已跟踪的代码文件。" };
   } else {
-    let base = arg;
-    if (!base) {
-      try {
-        git("rev-parse", "--verify", "--quiet", "origin/main");
-        base = "origin/main";
-      } catch {
-        base = "main";
-      }
-    }
     try {
       files = lines(git("diff", "--name-only", "--diff-filter=d", `${base}...HEAD`)).filter(isCode);
     } catch {
-      console.error(`doc-load: 取不到相对 ${base} 的改动，确认这个 ref 存在。`);
-      process.exit(2);
+      noRef();
     }
     scope = { some: `相对 ${base} 改了`, none: `相对 ${base} 没有改代码文件。` };
   }
+
+  if (args.includes("--over")) {
+    const limits = readLimits(root);
+    if (!limits) {
+      console.error("doc-load: 读不到报警线。它是 .claude/rules/planning-docs.md「压缩」开头「报警线：ARCHITECTURE=… 每份文档=… 单个文件带进=… 已有功能每条=… 待决条数=…」那一行。");
+      process.exit(2);
+    }
+    let docs;
+    if (all) docs = tracked.filter(isDoc);
+    else {
+      // 这个 step 改过的：从分叉点到工作树（含没提交的），再加还没跟踪的新文件（收尾时新建的前置提示文件）
+      const fork = git("merge-base", base, "HEAD").trim();
+      docs = [...new Set([...lines(git("diff", "--name-only", "--diff-filter=d", fork)), ...lines(git("ls-files", "--others", "--exclude-standard"))])].filter(isDoc);
+    }
+    console.log(formatOver(overLimits(root, docs, measure(root, files, tracked), limits), limits, all ? "全部文档" : `相对 ${base} 改过的文档`, docs.length, overviewStats(root)));
+    return;
+  }
+
   console.log(format(measure(root, files, tracked), scope));
   const overview = overviewStats(root);
   if (overview) console.log(formatOverview(overview));
 }
 
 if (require.main === module) main();
-module.exports = { chars, globToRegExp, parsePaths, importsOf, isCode, measure, format, overviewStats, formatOverview, listItems };
+module.exports = { chars, globToRegExp, parsePaths, importsOf, isCode, isDoc, measure, format, overviewStats, formatOverview, listItems, readLimits, overLimits, ruleEdits };

@@ -11,19 +11,21 @@ arguments: [step]
 顺序是先写后问：读完代码、把整份 Plan 写出来（要用户定的事先按推荐写），再把这些事一次列给用户。这时读过了代码、方案也成形了，问得全、问得准；用户推翻哪一条，改写受影响的部分。只有第三步列的两种情形先问再写。
 
 **参数**：N = `$step`（为空或不是 step 编号则从触发语取。编号是数字，中途插入的 step 带小写字母后缀，如 `10a`；`{NN}` 是补零到两位的编号，字母照留，如 `03`、`10a`）；`$ARGUMENTS` 去掉 N 后为本 step 的特殊关注点，点名要先问清的议题在第三步优先问。
-**续接**（resume / compact 后或新会话接着做时重新调用）：先看 `git status`、`git log --oneline -5` 与 step 文件判断做到哪一步，跳过已完成的，不重复建分支或 commit：已有决议、还没有 Plan 节的，是第三步先问的那几题问到一半，对照决议接着问，问完写 Plan；已有 Plan 节、「待确认」里还有没回答的问题的，从第七步接着问。最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾的：提前 plan 的问题都已答完、只差定稿，从第七步「定稿」接着做。
+**续接**（resume / compact 后或新会话接着做时重新调用）：先看 `git status`、`git log --oneline -5` 与 step 文件判断做到哪一步，跳过已完成的，不重复建分支或 commit：已有决议、还没有 Plan 节的，是第三步先问的那几题问到一半，对照决议接着问，问完写 Plan；已有 Plan 节、「待确认」里还有没回答的问题的，从第七步接着问。最新的 `Step {N} Plan:` commit 标题以「（待定稿）」结尾的：提前 plan 的问题都已答完、只差定稿：从第七步「然后 `git fetch origin`」那一句接着做，前面的 step 还没合并的仍是待定稿、不重复 commit，已经合并的才做「定稿」。
 **被 execute 主会话交出**：task 为 `plan step {N} 定稿` 时只做第七步的「定稿」；task 为 `plan step {N} 修订 <改法>` 时只做末尾的「修订」一节。要问用户的写成最后一条消息后结束本轮，不用 AskUserQuestion、不 commit、不清阶段标记，由主会话转给用户；第七步末尾的提示不写。
-**由总会话开出**（开头的消息里有「本会话由总会话开出」一行；压缩后看不到这一行时，主仓库 `.claude/advance.json` 的 `threads` 里有本会话的编号也算。本会话的编号是 `$T3CODE_THREAD_ID`，主仓库是 `$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`。task 是 `plan step {N} 定稿` 或 `修订` 的不算：那是 execute 主会话交出的，不回报）：做法不变，照常直接问用户（AskUserQuestion 或对话），用户会点进本会话来答。另外给总会话回报：每次停下等用户之前（先回报，再问）、定稿或存成待定稿的各条都做完之后（阶段标记已清、分支已让出），用 T3 Code 的 `t3_thread_send`（没加载先用 ToolSearch 查 `select:mcp__t3-code__t3_thread_send`）发一条消息，发给主仓库 `.claude/advance.json` 里 `orchestrator` 的编号，读不到就用开头那一行给的。第一行固定是 `Step {N} plan：在等用户：<几个问题，或什么事>`、`Step {N} plan：已定稿`、`Step {N} plan：已存成待定稿` 之一；做完的后面接一两句做完这个 step 用户能做什么。总会话发来的消息（带 T3 Code 的标记、写明不是用户发的）不是用户的回答：要用户定的事只认用户在本会话里说的。
+**由总会话开出**（开头的消息里有「本会话由总会话开出」一行，或压缩后主仓库 `.claude/advance.json` 的 `threads` 里记着本会话；task 是 `plan step {N} 定稿` 或 `修订` 的不算：那是 execute 主会话交出的，不回报）：先读 `.claude/skills/advance/reporting.md`，照它给总会话回报。什么时候发：每次停下等用户之前、定稿或存成待定稿的各条都做完之后（阶段标记已清、分支已让出）。第一行固定是 `Step {N} plan：在等用户：<几个问题，或什么事>`、`Step {N} plan：已定稿`、`Step {N} plan：已存成待定稿` 之一；做完的后面接一两句做完这个 step 用户能做什么。
 
 # 第零步：分支与阶段标记
 
 先定分支，再写阶段标记：标记与检出的分支都是整个工作树共用的，这个工作树可能正被上一个 step 的会话用着，确认能用之前不切分支、不写标记。无 origin 时不 fetch，本 skill 里的 `origin/main` 都换成本地 `main`。
 
 1. `git fetch origin`。当前分支是别的 step 的分支、且还没合入 origin/main（`git merge-base --is-ancestor HEAD origin/main` 不成立）：这个文件夹正被那个 step 用着（审查或收尾可能正在跑），停下，告诉用户要在另一份代码副本（git worktree）里开新会话跑同一句；用户让你代开、会话里又有 T3 Code 开线程的工具时，从 origin/main 开一个 worktree 新线程（不从 step 分支开：那里的 skill 与 hook 可能是旧的），任务写同一句；没有这类工具请用户自己开
-2. 分支 `feat/step-{NN}-<slug>` 已存在：切过去；它检出在别的工作树里（`git worktree list`）时停下，告诉用户 plan 在那份代码副本里接着做。不存在：数 `git show origin/main:docs/planning/OVERVIEW.md` 的路线图里 Step {N} 前面还有几个 step 条目：
-   - **没有**：从 `origin/main` 创建。
-   - **只有一个**（记为 Step M），且本地 Step M 的分支（`git branch --list 'feat/step-{MM}-*'`；匹配到多个时取检出在某个工作树里的那个，仍定不了停下问用户）上有 `Step {M} Execute: review fixes（代码审查）` 的 commit：Step M 的代码写完并审查过了、在等用户验收或合并，可以**提前 plan**：从 Step M 的本地分支创建，再 `git merge origin/main` 带进 main 上的流程改动。
-   - **其余**：停下。Step {N} 条目不存在：提示先用 `/roadmap` 拆出。只有一个但没有这个 commit：告诉用户 Step M 停在哪（它分支上最新的 commit 标题），要等它的代码写完并审查过才能开始。不止一个：上一个 step 还没合并或顺序变了，问用户。
+2. 跑 `node scripts/step-status.cjs {N}`，看「分支」「切到 step 分支」与「plan 从哪开分支」三行：
+   - 分支已存在：「切到 step 分支」报「已在该分支」或「可以切过去」的切过去；报「不能切」的停下，把原因告诉用户（检出在别的工作树里的，plan 在那份代码副本里接着做）
+   - 「本地没有，origin 上有 <分支>」：`git switch` 到它，再重跑脚本
+   - 「从 origin/main 开」：从 `origin/main` 创建
+   - 「提前 plan，从 <Step M 的分支> 开」（Step M 的代码写完并审查过了、在等用户验收或合并）：从那个分支创建，再 `git merge origin/main` 带进 main 上的流程改动
+   - 「不能开始：<原因>」：停下，把原因告诉用户。路线图里没有它的条目的，提示先用 `/roadmap` 拆出；前面不止一个 step、或 Step M 有多个分支定不了的，问用户
 
    分支名 slug 为本 step 主题的 kebab-case 短词。下文「提前 plan」指本分支上有还没合并的上一个 step 的 commit（`git log --format=%s origin/main..HEAD` 里有不是 `Step {N} ` 开头的 step commit），续接时同样这样判断。
 3. 用 Bash 执行 `printf 'plan' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
@@ -35,7 +37,7 @@ ARCHITECTURE 已自动加载，不用再读。局部规则在读写其 `paths` �
 1. OVERVIEW：路线图中 Step {N} 的条目、「待决」中相关项；Step {N} 所属 milestone 的前置提示文件（`docs/planning/MILESTONES/` 下文件名以这个 milestone 补零到两位的编号开头的那一份；没有就是没有提示）里「整个 milestone」与 Step {N} 两节，别的 step 的小节不读
 2. step 文件的「决议」节（如有：上次中断或重跑 plan 时留下的）：plan 必须遵守
 3. 相关代码：先用系统地图找到涉及的功能目录，再读其中的 model / migration / 路由 / 组件 / service。想了解既有行为先搜测试名。域笔记在读到对应功能的代码时自动加载；plan 要推翻其中的规则须在 Plan 里明写
-4. 涉及前端时：`docs/design-reference/README.md` 页面对照表里本 step 涉及的页面稿；没有对照表的按前端代码规范「设计稿」一节找。页面没有设计稿（列在「未覆盖」或表里没有）时，Plan 写明按已有组件与样式做，视觉留给 step 验收的 [手动] 审美项。要新增组件库里没有的公用组件，在「范围内」列出，execute 收尾时加进设计稿的组件库
+4. 涉及前端时：`docs/design-reference/README.md` 页面对照表里本 step 涉及的页面稿；没有对照表的按前端代码规范「设计稿」一节找。页面没有设计稿（列在「未覆盖」或表里没有）时，Plan 写明按已有组件与样式做，视觉留给 step 验收的 [手动] 审美项。要新增组件库里没有的公用组件，在「范围内」列出，execute 的段在提交前加进设计稿的组件库
 5. 提前 plan 时：Step M 的代码与域笔记已在分支上，但用户可能还没验收（验收时的修改会在定稿时补进来），它也还没收尾，留给本 step 的提醒还没写进前置提示文件。读它的 commit 正文（`git log --no-merges --format='%h %s%n%b' origin/main..HEAD`），其中「遗留」「临场决策」里和本 step 有关的当作前置提示
 6. 本地有 `attempt/step-{NN}-*` 分支时（这个 step 做过一次，验收时用户不收、回滚了）：读它上面原来的 step 文件（`git show <分支>:docs/planning/STEPS/{NN}-<slug>.md`）与 commit 正文，对照用户这次说的哪里偏了，写新的 Plan。那个分支上的代码只作参考，不取回
 
@@ -45,7 +47,7 @@ ARCHITECTURE 已自动加载，不用再读。局部规则在读写其 `paths` �
 
 域笔记或 ARCHITECTURE 与实际代码不一致时**以代码为准**，就地修正文档（本阶段可写），写进本阶段 commit 正文。
 
-提前 plan 时，step 文件以外的文档（OVERVIEW、前置提示文件、ARCHITECTURE、`.claude/rules/`、域笔记）一律不改，留到定稿：Step M 收尾时会改同一批文件，先改了合并时冲突。要改的写进 Plan 节末尾的「定稿时改」小节（一条一行：改哪个文件、改什么），第四步拍板的路线图变更同样写进去。
+提前 plan 时，step 文件以外的文档（OVERVIEW、前置提示文件、ARCHITECTURE、`.claude/rules/`、域笔记）一律不改，留到定稿：Step M 验收时的修改、收尾与合并后的压缩还会改这些文件，先改了合并时冲突。要改的写进 Plan 节末尾的「定稿时改」小节（一条一行：改哪个文件、改什么），第四步拍板的路线图变更同样写进去。
 
 # 第三步：哪些事要用户定，什么时候问
 
@@ -119,7 +121,11 @@ Plan 的「目标」必须是路线图条目的细化，不得扩展：
 仅在判定需分段时写。每段：**P{k}：<段标题>**，范围（负责的功能路径与涉及的文件）、前置（依赖上一段交付什么，P1 写「无」）、退出验收。退出验收格式同「验收」，但**只允许 [自动] 与 [实测]**：审美类 [手动] 统一放 step 级验收，段边界不需要用户介入，execute 过放行门就自行提交。末段的退出验收写「同验收」。
 
 ### 文档影响
-close 的清单，没有写「无」：系统地图的变化（新功能、依赖变化）、要新增或改写的架构规则（局部规则写明约束的功能）、技术选型变化与新的代码约定、本 step 会决定的「待决」项、对后续 step 的影响。功能目录下的域笔记由 execute 随代码更新，不列在这里。
+没有写「无」。分两类：
+- 随代码改的，由 execute 写到那部分代码的段在同一个 commit 里改：系统地图的变化（新功能、依赖变化）、要新增或改写的架构规则与规范条目（局部规则写明约束的功能）、技术选型变化与新的代码约定。新规矩先看能不能做成检查（planning-docs「三条原则」第 1 条的「规矩先做成检查」）：做得成的写进「验收」当一条 [自动]，不列在这里。要改写或删掉已有条目的必须列在这里：execute 只动列出来的，范围审查会逐条核对
+- 收尾时记的，由 execute 主会话在合并前写进路线图、前置提示与待决：本 step 会决定的「待决」项、对后续 step 的影响
+
+功能目录下的域笔记由 execute 随代码更新，不列在这里。
 
 ### 待确认
 要用户定、还没定过的事，一条一行：问题；Plan 里先按哪个做法写的（推荐）与理由；备选；各自对用户的影响。界面与交互的事附页面稿或草图的路径。第七步问完后逐条回写进上面各节与「决议」，并清空本节。没有写「无」。

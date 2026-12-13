@@ -3,11 +3,14 @@
  * phase-guard.js — PreToolUse hook：按当前工作流阶段限制文件写入范围。
  *
  * 阶段标记：.claude/workflow-phase（由各阶段 skill 通过 Bash 写入/清除）
- *   plan / close / roadmap → 只允许写文档：docs/planning/ 与 .claude/rules/
- *   execute                → 禁止写文档
- *   标记不存在             → 不限制
+ *   plan / roadmap / compress → 只允许写文档：docs/planning/ 与 .claude/rules/
+ *   execute                   → 不许写它被对照着审的那几样：step 文件、OVERVIEW、前置提示文件
+ *                               （docs/planning/ 下除 ARCHITECTURE.md 之外的）与流程自带的两份规则
+ *                               .claude/rules/planning-docs.md（文档怎么写、报警线）、review-precedents.md（审查判例）；
+ *                               随代码改的知识文档可写：ARCHITECTURE.md 与 .claude/rules/ 下其余文件
+ *   标记不存在                → 不限制（execute 主会话收尾时记路线图与前置提示就在没有标记时做）
  * 域笔记（功能目录下的 CLAUDE.md，根目录与 .claude/ 下的除外）各阶段都可写：
- *   execute 随代码更新，plan / close 发现过期就地修正。
+ *   execute 随代码更新，plan / 压缩文档时发现过期就地修正。
  *
  * 覆盖的工具：
  *   - Write / Edit / MultiEdit / NotebookEdit：按 file_path / notebook_path 判断
@@ -21,15 +24,32 @@
  *
  * 拦截方式：exit code 2 + stderr（阻止本次工具调用，消息反馈给 Claude）。
  * 只约束 repo 内的路径：repo 外（scratchpad、/tmp、/dev/null）、.claude/workflow-phase 本身、
- * .claude/verify/（截图与实测产物，gitignored，既非文档也非代码；close 收尾时清空）与
+ * .claude/verify/（截图与实测产物，gitignored，既非文档也非代码；execute 收尾时清空）与
  * .claude/advance.json（总会话的状态文件，gitignored；总会话与 step 的会话共用工作树，step 的标记不该拦它）不管；
- * 含 $VAR / $(...) / ~ 等无法解析的路径 fail-open，但文本里出现 docs/planning 的一律按 planning 处理。
+ * 含 $VAR / $(...) / ~ 等无法解析的路径 fail-open，但文本里出现 docs/planning 或 .claude/rules 的一律按文档处理。
  */
 const fs = require("fs");
 const path = require("path");
 
-const DOCS_ONLY = { plan: "Plan", close: "Close", roadmap: "Roadmap" };
+const DOCS_ONLY = { plan: "Plan", roadmap: "Roadmap", compress: "压缩文档" };
 const DOCS_RE = /(^|\/)(docs\/planning|\.claude\/rules)(\/|$)/; // 文档范围：planning 文档 + path-scoped rules
+// 文档范围里 execute 也可写的两样：ARCHITECTURE.md，与 .claude/rules/ 下除流程自带的两份规则之外的文件
+const ARCH_RE = /(^|\/)docs\/planning\/architecture\.md$/;
+const RULES_RE = /(^|\/)\.claude\/rules(\/|$)/;
+const WORKFLOW_RULES_RE = /(^|\/)\.claude\/rules\/(planning-docs|review-precedents)\.md$/;
+/**
+ * 文档范围内的路径（已规整、转小写）再分两种："knowledge" execute 可写；"planning" execute 不可写。
+ * .claude/rules/ 下只有指明了哪一个文件、又不是那两份流程规则的才算可写：目录本身、以 / 结尾、带通配符、花括号、
+ * 变量或引号的（`rules/*.md`、`rules/{a,b}.md`、`rules/$f.md`、`rm -rf .claude/rules`）说不准会不会碰到那两份，按不可写算。
+ */
+function docKind(lower) {
+  if (ARCH_RE.test(lower)) return "knowledge";
+  const m = /(^|\/)\.claude\/rules(\/.*)?$/.exec(lower);
+  if (!m) return "planning";
+  const rest = (m[2] || "").replace(/^\//, "");
+  if (!rest || rest.endsWith("/") || /[$`*?\[\]{}"']/.test(rest)) return "planning";
+  return WORKFLOW_RULES_RE.test(lower) ? "planning" : "knowledge";
+}
 const VERIFY_RE = /(^|\/)\.claude\/verify(\/|$)/; // 截图与实测产物：各阶段都可写
 const ADVANCE_RE = /(^|\/)\.claude\/advance\.json$/; // 总会话（/advance）的状态文件：各阶段都可写
 const SEP = Symbol("sep"); // 命令分隔哨兵（; | || && 换行）
@@ -67,14 +87,19 @@ const unq = (t) => String(t).trim().replace(/^(["'])([\s\S]*)\1$/, "$2");
 /** 域笔记：repo 内子目录下的 CLAUDE.md；根目录与 .claude/ 下的是项目指令，不算 */
 const isNote = (rel) => rel.includes("/") && !rel.startsWith(".claude/") && path.posix.basename(rel) === "claude.md";
 
-/** 路径分类："planning" | "note" | "code" | "ignore"（repo 外 / 标记文件 / 截图目录 / 无法判断） */
+/** 路径分类："planning" | "knowledge" | "note" | "code" | "ignore"（repo 外 / 标记文件 / 截图目录 / 无法判断） */
 function classify(rawToken, root) {
-  const t = unq(rawToken);
+  // 目标末尾粘着的 ) & ;（子 shell、后台执行）与开头的 ( 不是路径的一部分
+  const t = unq(unq(rawToken).replace(/^\(+/, "").replace(/[)&;]+$/, ""));
   if (!t || t === "-") return "ignore";
   let n = t.replace(/\\/g, "/");
+  // 先把 ./、//、.. 规整掉再判断，否则 `.claude/rules/./planning-docs.md`、经 rules 目录绕到别处的写法会按字面漏过去；
+  // 带变量的路径规整不了 ..，只去掉 ./ 与重复的 /
+  const tail = /\/$/.test(n) ? "/" : "";
+  n = /[$`~]/.test(n) ? n.replace(/\/(\.\/)+/g, "/").replace(/([^:])\/{2,}/g, "$1/") : path.posix.normalize(n).replace(/\/$/, "") + tail;
   const lower = n.toLowerCase();
   if (lower.includes(".claude/workflow-phase") || VERIFY_RE.test(lower) || ADVANCE_RE.test(lower)) return "ignore";
-  if (DOCS_RE.test(lower)) return "planning";
+  if (DOCS_RE.test(lower)) return docKind(lower);
   if (/[$`~]/.test(n)) return "ignore"; // 变量 / 命令替换 / home 展开：无法确定
   if (process.platform === "win32") {
     // MSYS 的 /dev/null、/tmp 是虚拟路径，resolve 会误落到盘符根下；POSIX 上靠下面的 repo 前缀判断即可，
@@ -87,16 +112,16 @@ function classify(rawToken, root) {
   const rootN = path.resolve(root).replace(/\\/g, "/").toLowerCase().replace(/\/+$/, "") + "/";
   if (!resolved.startsWith(rootN)) return "ignore";
   const rel = resolved.slice(rootN.length);
-  if (DOCS_RE.test(rel)) return "planning";
+  if (DOCS_RE.test(rel)) return docKind(rel);
   return isNote(rel) ? "note" : "code";
 }
 
 function judge(phase, kind, target) {
   if (phase === "execute" && kind === "planning") {
-    return `[phase-guard] 当前处于 Execute 阶段，禁止修改 docs/planning/ 与 .claude/rules/ 下的文档（目标：${target}）。这些文档由 Plan / Close 阶段更新：要写进去的知识记进 commit 正文「临场决策」，由 close 写入；功能目录下的 CLAUDE.md 域笔记不受此限。`;
+    return `[phase-guard] 当前处于 Execute 阶段，禁止修改 step 文件、OVERVIEW、前置提示文件（docs/planning/ 下除 ARCHITECTURE.md 之外的文件）与流程自带的两份规则 .claude/rules/planning-docs.md、review-precedents.md（目标：${target}）。Plan 要改的按「大偏离」；留给后面 step 的事写进 commit 正文「遗留」，由主会话收尾时记。.claude/rules/ 下项目自己的规范与局部规则、ARCHITECTURE.md 与功能目录下的 CLAUDE.md 域笔记不受此限。`;
   }
   if (DOCS_ONLY[phase] && kind === "code") {
-    const hint = phase === "close" ? "代码注释里还没有的「为什么」先写进该功能的域笔记。" : "";
+    const hint = phase === "compress" ? "代码注释里还没有的「为什么」先留在该功能的域笔记。" : "";
     return `[phase-guard] 当前处于 ${DOCS_ONLY[phase]} 阶段，只允许修改 docs/planning/、.claude/rules/ 下的文档与功能目录下的 CLAUDE.md 域笔记，不允许改动代码或其他文件（目标：${target}）。${hint}`;
   }
   return null;
@@ -136,6 +161,12 @@ function tokenize(text, escapes = true) {
     const c = text[i];
     const n = text[i + 1];
     if (quote) {
+      // 双引号里的 \" 是转义的引号，不结束这一段：commit 说明里带引号又带 > 的不该被当成重定向
+      if (escapes && quote === '"' && c === "\\" && n !== undefined) {
+        cur += c + n;
+        i++;
+        continue;
+      }
       cur += c;
       if (c === quote) quote = null;
       continue;
@@ -371,7 +402,7 @@ process.stdin.on("end", () => {
     const msg = judge(phase, classify(t, root), unq(t));
     if (msg) {
       console.error(
-        `${msg}\n（${how}）\n不要换用其他写法绕过阶段边界。若这是上个 session 残留的阶段标记，请手动清除：rm .claude/workflow-phase`
+        `${msg}\n（${how}）\n不要换用其他写法绕过阶段边界。阶段标记可能是这个工作树里别的会话的：确认是已结束会话留下的残留（拿不准问用户）之后，才手动清除：rm .claude/workflow-phase`
       );
       process.exit(2);
     }
