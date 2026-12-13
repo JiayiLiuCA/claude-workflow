@@ -31,7 +31,7 @@
 | `docs/brief/PRODUCT.md`、`TECH.md`（有的话） | 项目启动前备好的产品说明与技术方案 | bootstrap 用一次，之后不读也不更新 |
 | `docs/design-reference/`（有的话） | 设计稿：样式数值、组件、页面稿与页面对照表 | bootstrap；做界面的 plan / execute 读，execute 新增公用组件时更新组件库 |
 
-知识先放进代码：类型、命名、测试和必要的注释，规则见各层 rules 的「注释与测试」。放不进代码的才写文档，文档只写当前状态，历史交给 git。写入规则与信息去处见 `.claude/rules/planning-docs.md`，读写这些文件时自动加载。找功能先看末尾导入的「系统地图」，再进对应目录；除 ARCHITECTURE 外，hotfix 与普通会话不预读 planning 文档。
+知识先放进代码：类型、命名、测试和必要的注释，规则见各层 rules 的「注释与测试」；以后写这类代码要守的规矩，测试或 lint 拦得住的写成检查，不写文字。放不进代码的才写文档，文档只写当前状态，历史交给 git。写入规则与信息去处见 `.claude/rules/planning-docs.md`，读写这些文件时自动加载。找功能先看末尾导入的「系统地图」，再进对应目录；除 ARCHITECTURE 外，hotfix 与普通会话不预读 planning 文档。
 
 ## 记忆分工
 
