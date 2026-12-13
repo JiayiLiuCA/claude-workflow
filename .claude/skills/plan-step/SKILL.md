@@ -47,7 +47,7 @@ ARCHITECTURE 已自动加载，不用再读。局部规则在读写其 `paths` �
 
 域笔记或 ARCHITECTURE 与实际代码不一致时**以代码为准**，就地修正文档（本阶段可写），写进本阶段 commit 正文。
 
-提前 plan 时，step 文件以外的文档（OVERVIEW、前置提示文件、ARCHITECTURE、`.claude/rules/`、域笔记）一律不改，留到定稿：Step M 验收时的修改、收尾与合并后的压缩还会改这些文件，先改了合并时冲突。要改的写进 Plan 节末尾的「定稿时改」小节（一条一行：改哪个文件、改什么），第四步拍板的路线图变更同样写进去。
+提前 plan 时，step 文件以外的文档（OVERVIEW、前置提示文件、ARCHITECTURE、`.claude/rules/`、域笔记）一律不改，留到定稿：Step M 验收时的修改、收尾与合并前的文档压缩还会改这些文件，先改了合并时冲突。要改的写进 Plan 节末尾的「定稿时改」小节（一条一行：改哪个文件、改什么），第四步拍板的路线图变更同样写进去。
 
 # 第三步：哪些事要用户定，什么时候问
 
@@ -175,7 +175,7 @@ Plan 的「目标」必须是路线图条目的细化，不得扩展：
 **定稿**：
 
 1. 写入阶段标记（同第零步第 3 条；续接或被交出时它可能不在）
-2. `git log --no-merges --format='%h %s%n%b' HEAD..origin/main` 有内容时（本分支开出来以后 main 上新进来的：提前 plan 时是 Step M 验收时的修改、对这些修改的复审、CI 修复与收尾，另有流程改动），读完再 `git merge origin/main`；冲突只会在文档上，按两边的意思合并，合不出停下问用户。对照这些变化核对 Plan：前置提示文件里「整个 milestone」与 Step {N} 两节（收尾写进的，尤其「plan 须纳入」）、路线图里 Step {N} 条目（被改的目标、范围、状态）、ARCHITECTURE 与 `.claude/rules/` 的变化、审查与 CI 改到的本 Plan 依赖的代码。要跟着改的改进 Plan，再做第四步路线图对齐与第五步「写完核对」；要用户定的（会改变 Plan 形状：范围、契约、schema、方案）、收尾把本 step 标了「需重跑 plan」的，问用户
+2. `git log --no-merges --format='%h %s%n%b' HEAD..origin/main` 有内容时（本分支开出来以后 main 上新进来的：提前 plan 时是 Step M 验收时的修改、对这些修改的复审、CI 修复、收尾与文档压缩，另有流程改动），读完再 `git merge origin/main`；冲突只会在文档上，按两边的意思合并，合不出停下问用户。对照这些变化核对 Plan：前置提示文件里「整个 milestone」与 Step {N} 两节（收尾写进的，尤其「plan 须纳入」）、路线图里 Step {N} 条目（被改的目标、范围、状态）、ARCHITECTURE 与 `.claude/rules/` 的变化、审查与 CI 改到的本 Plan 依赖的代码。要跟着改的改进 Plan，再做第四步路线图对齐与第五步「写完核对」；要用户定的（会改变 Plan 形状：范围、契约、schema、方案）、收尾把本 step 标了「需重跑 plan」的，问用户
 3. Plan 节末尾有「定稿时改」小节的：照做，做完删掉这一节
 4. 拍板了路线图变更：先改路线图
 5. 路线图中 Step {N} 条目的状态改为「plan 已定稿」

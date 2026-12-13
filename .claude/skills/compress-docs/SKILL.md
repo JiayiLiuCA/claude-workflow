@@ -1,7 +1,7 @@
 ---
 name: compress-docs
-description: 压缩文档：ARCHITECTURE、域笔记、`.claude/rules/` 下的规范与局部规则、前置提示文件超过报警线，或读写单个文件带进的文档太多时，删、并、挪、拆，再派只读 subagent 核对。只改文档，不改代码；在 step 合并之后单独做，不卡 step 的合并。
-when_to_use: execute 主会话在 step 合并后量出文档超线时交给子会话（task 为 "compress docs"）；用户输入 "compress docs"、"压缩文档" 或 /compress-docs 时同样执行。
+description: 压缩文档：ARCHITECTURE、域笔记、`.claude/rules/` 下的规范与局部规则、前置提示文件超过报警线，或读写单个文件带进的文档太多时，删、并、挪、拆，再派只读 subagent 核对。只改文档，不改代码。execute 收尾时在 step 分支上、合并之前压这个 step 改过又超线的几份，压不成不拦合并；用户手动跑时在 main 上压。
+when_to_use: execute 主会话收尾时量出文档超线、在合并之前交给子会话（task 为 "compress docs"）；用户输入 "compress docs"、"压缩文档" 或 /compress-docs 时同样执行。
 argument-hint: "[只压哪几份文件；不写就压全部超线的]"
 ---
 
@@ -14,7 +14,9 @@ argument-hint: "[只压哪几份文件；不写就压全部超线的]"
 # 第零步：阶段标记与分支
 
 1. 工作树已有阶段标记（`.claude/workflow-phase` 存在）、又不是本会话自己写的时：被 execute 主会话交出的（task 里有那一行授权），主会话交出前已确认没有别的会话在用这个工作树，标记是之前留下的，照下面写入自己的；用户手动跑的，这个文件夹多半正被别的会话用着，停下，请用户确认它已结束，或到另一份代码副本（git worktree）里跑同一句。然后用 Bash 执行 `printf 'compress' > "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`（此后 hook 只允许写文档）
-2. 压缩在 main 上做。当前分支有未提交的修改：停下问用户。当前在 step 分支、它还没合入 origin/main（`git fetch origin` 后 `git merge-base --is-ancestor HEAD origin/main` 不成立）：停下，告诉用户等这个 step 合并后再压（现在压，会和它分支上的文档改动冲突）。否则 `git fetch origin` 后切到 main，`git merge --ff-only origin/main`，快进失败停下问用户。main 受保护时改为从 `origin/main` 建 `docs/compress-<日期>` 分支。无 origin 跳过同步，在本地 main 上做
+2. 先 `git fetch origin`（刚合并的 step，本地的 `origin/main` 还是合并前的，不 fetch 会把它当成没合并；无 origin 跳过，下面的 origin/main 换成本地 main），再看在哪个分支上做：
+   - **随 step 合并**：被 execute 主会话交出的（task 里有那一行授权）；或当前在还没合入 origin/main 的 step 分支上（`git merge-base --is-ancestor HEAD origin/main` 不成立）、分支上已有这个 step 的 Close commit 的（`git log --format=%s origin/main..HEAD` 里有 `Step N Close:`），这是 execute 主会话收尾时请用户代跑的。就在当前分支上做，不切分支。压缩的 commit 留在这个分支上，随这个 step 的 PR 进 main
+   - **在 main 上**（其余，用户手动跑的）：当前分支有未提交的修改：停下问用户。当前在 step 分支、它还没合入 origin/main：停下，告诉用户等这个 step 合并后再压（现在压，会和它分支上的文档改动冲突）。否则切到 main，`git merge --ff-only origin/main`，快进失败停下问用户。main 受保护时改为从 `origin/main` 建 `docs/compress-<日期>` 分支。无 origin 在本地 main 上做
 
 # 第一步：量
 
@@ -38,7 +40,7 @@ argument-hint: "[只压哪几份文件；不写就压全部超线的]"
 # 第四步：提交
 
 1. commit：`Workflow: 压缩文档（<哪几份>）`。正文写：每份改前、改后的字符数；删除与合并清单，挪走的写明去处，每条一行原因；核对结论；仍超线的哪一份、超多少、为什么压不动也拆不开
-2. 在 main 上的直接 push（无 origin 不推）。`docs/compress-<日期>` 分支 push 后建 PR，正文按根 CLAUDE.md「Git 约定」的 PR 正文；根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时接着执行 `gh pr merge --merge`，没有时把 PR 地址写进最后一条消息
+2. 随 step 合并的：`git push`（无 origin 不推），不建 PR。PR 由 execute 主会话建；已经开着的 PR（在等用户合并时用户来补压的）推上去就带上了这个 commit，不推它会留在本地、合并后这个分支看起来一直没合并。用户代跑的，最后一条消息写明：execute 主会话在等这次压缩的，回那个会话说一声。在 main 上的直接 push（无 origin 不推）；`docs/compress-<日期>` 分支 push 后建 PR，正文按根 CLAUDE.md「Git 约定」的 PR 正文；根 CLAUDE.md「Git 约定」里有以「- **自动合并**：已许可」开头的一行时接着执行 `gh pr merge --merge`，没有时把 PR 地址写进最后一条消息
 3. 用 Bash 执行 `rm -f "$(git rev-parse --show-toplevel)/.claude/workflow-phase"`
 4. 最后一条消息：第一行固定 `✅ 文档已压缩：N 份`，之后每份一行（改前、改后的字符数），⚠️ 仍超线的与原因；能改成自动检查的条目记进了哪个 step 的前置提示
 

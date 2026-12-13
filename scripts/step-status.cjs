@@ -185,6 +185,19 @@ function planStart(git, base, roadmap, n) {
   return { ok: false, why: `Step ${prev} 的代码还没写完并审查过，停在：${subjectsOf(branches[0])[0] || "还没有 commit"}` };
 }
 
+/** Close commit 正文里「要压缩：…」一行列的文件（execute 收尾时从 doc-load --over 抄的）。没有这一行或写的是「无」返回空。 */
+function toCompressOf(git, close) {
+  const m = /^[\s\-*]*要压缩[：:]\s*(.+?)[。.]?\s*$/m.exec(git("log", "-1", "--format=%b", close) || "");
+  return m && m[1].trim() !== "无" ? m[1].trim().split(/\s+/) : [];
+}
+
+/**
+ * Close commit 之后到 tip 为止，有没有动了这几份文件的压缩 commit。压缩在合并之前、在 step 分支上做（tip 是分支）；
+ * 当时没压成、合并后补压的在 base 上（tip 是 base）。只算 Close commit 的后代：base 上更早的、压别的文件的不算。
+ */
+const compressedAfter = (git, close, tip, files) =>
+  files.length > 0 && linesOf(git("log", "--ancestry-path", "--format=%s", `${close}..${tip}`, "--", ...files)).some((s) => s.startsWith("Workflow: 压缩文档"));
+
 function status(root, input) {
   const git = gitIn(root);
   const n = normStep(input);
@@ -209,13 +222,8 @@ function status(root, input) {
       .map(([hash]) => hash)[0] || null;
   st.merged = Boolean(closeOnBase);
   if (st.merged) {
-    const body = git("log", "-1", "--format=%b", closeOnBase) || "";
-    const m = /^[\s\-*]*要压缩[：:]\s*(.+?)[。.]?\s*$/m.exec(body);
-    st.toCompress = m && m[1].trim() !== "无" ? m[1].trim().split(/\s+/) : [];
-    // 只算 Close commit 进了 base 之后、又动了这几份文件的压缩 commit：base 上更早的、压别的文件的不算
-    st.compressed =
-      st.toCompress.length > 0 &&
-      linesOf(git("log", "--ancestry-path", "--format=%s", `${closeOnBase}..${base}`, "--", ...st.toCompress)).some((s) => s.startsWith("Workflow: 压缩文档"));
+    st.toCompress = toCompressOf(git, closeOnBase);
+    st.compressed = compressedAfter(git, closeOnBase, base, st.toCompress);
   }
 
   // step 分支：只报，不挑
@@ -257,6 +265,12 @@ function status(root, input) {
   st.reviewCode = iReview !== -1;
   st.accepted = has("accepted");
   st.closeOnBranch = has("close");
+  // 还没合并：要压缩哪几份、压过没有，看分支上的 Close commit 与它之后的 commit
+  if (!st.merged) {
+    const close = kinds.filter((x) => x.c.kind === "close").pop();
+    st.toCompress = close ? toCompressOf(git, close.hash) : [];
+    st.compressed = Boolean(close) && compressedAfter(git, close.hash, st.branch, st.toCompress);
+  }
   // 审查之后、验收通过之前的修改：验收时改的、CI 修的，以及对它们再审一轮的
   const after = iReview === -1 ? [] : kinds.slice(iReview + 1).filter((x) => ["acceptanceEdit", "ciFix", "reviewAcceptance"].includes(x.c.kind));
   st.afterReview = after.map((x) => x.subject);
@@ -322,15 +336,16 @@ function status(root, input) {
 
 /**
  * 有这几种情况时，下面按 commit 推出来的「接着做」不能直接照做，先指给 skill 里管它的那一条。
- * 工作树上的三种只在这个工作树正是这个 step 的（检出着它的分支，或它已合并）时才算：总会话问的 step 不一定检出着。
+ * 工作树上的三种只在这个工作树检出着这个 step 的分支、它又还没合并时才算：总会话问的 step 不一定检出着；
+ * 合并之后主会话不再交出子会话（压缩在合并之前做），这时的标记是别的会话的。
  */
 function caveats(st) {
   const out = [];
   if (st.replan) out.push("路线图把这个 step 标了「需重跑 plan」，之后还没有重做过：先问用户是重做 plan（/plan-step）还是照现在的 Plan 做");
-  if (st.tree.onStepBranch || st.merged) {
+  if (st.tree.onStepBranch && !st.merged) {
     if (st.tree.merging) out.push("合并停在半路：先把合入 main 的冲突合完、提交（main.md 第三步第 1 条）");
     if (st.tree.marker) out.push(`工作树有阶段标记 ${st.tree.marker}：多半有子会话在做或停着，先照 main.md 第零步「那件事已经交出过的，不重新交出」一条确认`);
-    if (st.stashes.length && !st.merged) out.push("有大偏离时暂存的代码：先照 main.md 第零步讲暂存的那一条，Plan 修订之前不重新交出这一段");
+    if (st.stashes.length) out.push("有大偏离时暂存的代码：先照 main.md 第零步讲暂存的那一条，Plan 修订之前不重新交出这一段");
   }
   return out.length ? `先处理：${out.join("；")}。然后：` : "";
 }
@@ -338,7 +353,7 @@ function caveats(st) {
 /** 从第一件没做完的事接着做：哪个 skill 的哪一步。 */
 function nextAction(st) {
   const n = st.n;
-  if (st.merged) return "execute 第六步第 6 条：清空截图目录，之后看要不要压缩、汇报";
+  if (st.merged) return `execute 第六步第 7 条：清空截图目录、汇报${st.toCompress.length && !st.compressed ? "（压缩没留下 commit：是没找到要压的还是没压成，照 main.md 第六步讲续接的那一条认，没压成的写进汇报）" : ""}`;
   if (st.branches.length > 1) return `有多个匹配的分支（${st.branches.join("、")}），先问用户是哪一个`;
   if (!st.branch) {
     if (st.remoteOnly.length) return `本地没有这个 step 的分支，origin 上有 ${st.remoteOnly.join("、")}：先 git switch 到它再重跑`;
@@ -370,7 +385,8 @@ function nextAction(st) {
       ? "execute 第六步第 3 条做到一半：先读 git diff 看已经记了哪些，接着记剩下的"
       : "execute 第六步第 1 条：再合一次 main，然后收集、记账";
   }
-  return st.noOrigin ? "execute 第六步第 5 条：在本地把分支合进 main" : "execute 第六步第 5 条：push、确认 CI、建 PR 并合并（PR 开没开用 gh pr view <分支> 看）";
+  if (st.toCompress.length && !st.compressed) return `execute 第六步第 5 条：交出压缩文档${st.noOrigin ? "" : "（PR 已经开着的不用再压，只差合并：用 gh pr view <分支> 看）"}`;
+  return st.noOrigin ? "execute 第六步第 6 条：在本地把分支合进 main" : "execute 第六步第 6 条：push、确认 CI、建 PR 并合并（PR 开没开用 gh pr view <分支> 看）";
 }
 
 function format(st) {
@@ -379,9 +395,9 @@ function format(st) {
   const planName = { none: "没开始", draft: "写到一半（决议已存）", pending: "待定稿", final: "已定稿" }[st.plan];
   const out = [`Step ${st.n}（对照 ${st.base}${st.noOrigin ? "，没有 origin" : ""}）`];
   out.push(`已合并：${yes(st.merged)}`);
+  const compress = () => [`要压缩：${st.toCompress.length ? st.toCompress.join(" ") : "无"}`, ...(st.toCompress.length ? [`压缩：${st.compressed ? "已做完" : "还没做完"}`] : [])];
   if (st.merged) {
-    out.push(`要压缩：${st.toCompress.length ? st.toCompress.join(" ") : "无"}`);
-    if (st.toCompress.length) out.push(`压缩：${st.compressed ? "已做完" : "还没做完"}`);
+    out.push(...compress());
   } else {
     out.push(`路线图：${st.inRoadmap ? `在${st.roadmapStatus ? `，状态「${st.roadmapStatus}」` : ""}，前面还有 ${st.before.length} 个 step${st.before.length ? `（Step ${st.before.join("、")}）` : ""}` : "没有它的条目"}`);
     const where = st.branchWorktree ? (st.tree.onStepBranch ? "（检出在当前工作树）" : `（检出在别的工作树：${st.branchWorktree}）`) : "（没有检出）";
@@ -393,6 +409,7 @@ function format(st) {
     if (st.afterReview.length) out.push(`审查之后的修改：${st.acceptanceEdits} 个验收时的修改${st.acceptanceEdits ? `，最后一个之后${st.acceptanceReviewed ? "已" : "还没"}再审一轮` : ""}\n${st.afterReview.map((s) => `  ${s}`).join("\n")}`);
     out.push(`验收通过：${yes(st.accepted)}`);
     out.push(`Close commit：${st.closeOnBranch ? "分支上有，还没合进 " + st.base : "没有"}`);
+    if (st.closeOnBranch) out.push(...compress());
     out.push(`切到 step 分支：${st.switch.ok ? (st.switch.already ? "已在该分支" : "可以切过去") : `不能切：${st.switch.why}`}`);
     if (st.stashes.length) out.push(`大偏离时暂存的代码：${st.stashes.join("；")}`);
     if (st.unknown.length) out.push(`认不出的 commit 标题（没算进上面；审查之前出现的、既不是段也不是 review fixes 的 Execute 标题也在这里）：\n${st.unknown.map((s) => `  ${s}`).join("\n")}`);
