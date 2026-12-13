@@ -16,7 +16,7 @@ arguments: [step, segment]
 | `review` | 审查 | `review.md` | 补充说明的第一个词是 `low` 到 `max` 之一时为代码审查的档位，否则用 `xhigh`；`本任务按 skill 交出两个子会话做范围审查与测试检查` 一行是主会话给的授权 |
 | 其他（此时它属于补充说明） | 主会话 | `main.md` | 自己改代码时另按本文件的「共用规则」 |
 
-**先读自己角色的那一份**：本文件只有三种角色共用的部分。认出角色后，用 Read 读 `.claude/skills/execute-step/` 下表里那一份（路径相对仓库根目录），照它的步骤做；另外两份不读。段与审查同时照本文件的「共用规则」。
+**先读自己角色的那一份**：本文件只有三种角色共用的部分。认出角色后，用 Read 读本 skill 目录下表里那一份，照它的步骤做；另外两份不读。本 skill 的目录是加载时开头给出的 Base directory；没给出时是 `$(git rev-parse --show-toplevel)/.claude/skills/execute-step/`（Read 要绝对路径）。段与审查同时照本文件的「共用规则」。
 
 **续接**（resume / compact 后或新会话接着做时重新调用）：本文件与角色那一份都重新读，再看 `git status`、`git log --oneline` 与对话摘要（如有）判断做到哪一步，跳过已完成的，不重复 commit。
 

@@ -28,5 +28,6 @@ paths:
 - Plan 验收里没有入口能走到的半句：做不出来，不算没做。
 - 比 Plan 的字面更严、又不放宽任何行为的实现（如有意的严格解析）：不算不符。
 - `docs/planning/` 与 `.claude/rules/` 里来自 Plan commit 的改动：不是 execute 写的。
+- 照 planning-docs「规矩先做成检查」加的测试与检查：Plan 没列也不算多做。
 - execute 新增的文档条目（域笔记、规范、系统地图的一行）：记的是这个 step 做出来的东西，不用 Plan 里的依据。改写或删掉已有条目的不在此列，照 skill 另列。
 - 纯代码风格；做得好的地方。
