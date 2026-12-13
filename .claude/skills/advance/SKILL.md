@@ -47,7 +47,7 @@ argument-hint: "[这一轮的要求，如「做到 Step 12 为止」「先别开
 1. 要用的 T3 Code 工具：`t3_thread_launch`、`t3_thread_send`、`t3_thread_read`、`orchestrator_capabilities`，没加载的先用 ToolSearch 查（`select:mcp__t3-code__t3_thread_launch,mcp__t3-code__t3_thread_send,mcp__t3-code__t3_thread_read,mcp__t3-code__orchestrator_capabilities`）。会话里没有（不在 T3 Code 里）：按末尾「没有 T3 Code 时」做
 2. 本会话的编号：Bash 执行 `echo "$T3CODE_THREAD_ID"`。再调用一次 `orchestrator_capabilities`：它返回的 `inheritedProviderInstanceId` 开会话时要用；上一条命令没有输出时，编号用它返回的 `parentThreadId`
 3. 本会话要开在项目文件夹里：`git rev-parse --path-format=absolute --git-dir` 与 `git rev-parse --path-format=absolute --git-common-dir` 不同（开在了另一份代码副本里，状态文件 step 的会话读不到）：停下，请用户到项目文件夹里开会话跑 `/advance`
-4. `git fetch origin`，照第一步第 1 条取路线图。脚本报 `origin/main` 上没有 OVERVIEW，或列出的条目状态都是「没写」（还是骨架，没跑过 bootstrap）：停下，告诉用户先跑 `/bootstrap`。`git check-ignore -q .claude/advance.json` 不成立（项目的 `.gitignore` 没写它，状态文件会让 step 的会话以为工作树不干净）：停下，请用户先用 `/hotfix` 把 `.claude/advance.json` 加进 `.gitignore`
+4. `git fetch origin`，照第一步第 1 条取路线图。脚本报「还是骨架：是」（`origin/main` 上没有 OVERVIEW，或路线图里一行「状态」都没有，没跑过 bootstrap）：停下，告诉用户先跑 `/bootstrap`。`git check-ignore -q .claude/advance.json` 不成立（项目的 `.gitignore` 没写它，状态文件会让 step 的会话以为工作树不干净）：停下，请用户先用 `/hotfix` 把 `.claude/advance.json` 加进 `.gitignore`
 5. 读 `.claude/advance.json`：
    - 没有：新建，`orchestrator` 写本会话的编号，其余为空
    - `orchestrator` 是本会话：接着做

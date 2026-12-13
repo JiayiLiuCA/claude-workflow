@@ -112,7 +112,7 @@ function worktreesOf(git) {
   return map;
 }
 
-/** step 文件「执行分段」一节里分了几段；没有这一节是 1。读不到 step 文件返回 null。 */
+/** step 文件「执行分段」一节里分了几段；没有这一节是 1。读不到 step 文件、或有这一节却数不出 `**P{k}：` 的返回 null：不猜。 */
 function segmentCount(git, ref, nn) {
   const file = linesOf(git("ls-tree", "--name-only", ref, "docs/planning/STEPS/")).find((f) => path.posix.basename(f).startsWith(`${nn}-`));
   if (!file) return null;
@@ -125,7 +125,7 @@ function segmentCount(git, ref, nn) {
   for (let j = i + 1; j < lines.length && !/^#{1,3} /.test(lines[j]); j++) {
     for (const m of lines[j].matchAll(/\*\*P(\d+)\s*[：:]/g)) max = Math.max(max, Number(m[1]));
   }
-  return max || 1;
+  return max || null;
 }
 
 /** plan 该从哪开分支（plan-step 第零步第 2 条）。 */
@@ -198,6 +198,8 @@ function status(root, n) {
   }
   st.segmentsDone = [...new Set(kinds.filter((x) => x.c.kind === "segment").map((x) => x.c.k))].sort((a, b) => a - b);
   st.segmentsTotal = st.branch ? segmentCount(git, st.branch, nn) : null;
+  // 提交过的段比数出来的还多：step 文件的写法没认全，按数不出算
+  if (st.segmentsTotal !== null && st.segmentsDone.some((k) => k > st.segmentsTotal)) st.segmentsTotal = null;
   st.executeStarted = kinds.some((x) => !["plan", "close", "unknown"].includes(x.c.kind));
   st.reviewScope = has("reviewScope");
   st.reviewCode = has("reviewCode");
@@ -239,8 +241,21 @@ function status(root, n) {
   else st.switch = { ok: true, already: false };
 
   st.planStart = st.merged || st.branches.length ? null : planStart(git, base, roadmap, n);
-  st.next = nextAction(st);
+  st.next = caveats(st) + nextAction(st);
   return st;
+}
+
+/**
+ * 工作树上有三种情况时，下面按 commit 推出来的「接着做」不能直接照做，先指给 skill 里管它的那一条。
+ * 只在这个工作树正是这个 step 的（检出着它的分支，或它已合并）时才算：总会话问的 step 不一定检出着。
+ */
+function caveats(st) {
+  if (!st.tree.onStepBranch && !st.merged) return "";
+  const out = [];
+  if (st.tree.merging) out.push("合并停在半路：先把合入 main 的冲突合完、提交（main.md 第三步第 1 条）");
+  if (st.tree.marker) out.push(`工作树有阶段标记 ${st.tree.marker}：多半有子会话在做或停着，先照 main.md 第零步「已经交出过的，不重新交出」一条确认`);
+  if (st.stashes.length && !st.merged) out.push("有大偏离时暂存的代码：先照 main.md 第零步讲暂存的那一条，Plan 修订之前不重新交出这一段");
+  return out.length ? `先处理：${out.join("；")}。然后：` : "";
 }
 
 /** 从第一件没做完的事接着做：哪个 skill 的哪一步。 */
@@ -261,10 +276,12 @@ function nextAction(st) {
       : "execute 第零步：交出 plan 的定稿";
   }
   if (!st.reviewCode) {
-    const total = st.segmentsTotal || 1;
+    const done = st.segmentsDone.map((k) => `P${k}`).join("、") || "0 段";
+    if (st.segmentsTotal === null) return `数不出 Plan 分几段（已提交 ${done}）：读 step 文件的「执行分段」定下一段是哪个，都提交了就交出审查`;
+    const total = st.segmentsTotal;
     const todo = [];
     for (let k = 1; k <= total; k++) if (!st.segmentsDone.includes(k)) todo.push(k);
-    if (todo.length) return `execute 第一步：交出 P${todo[0]}（Plan 分 ${total} 段，已提交 ${st.segmentsDone.map((k) => `P${k}`).join("、") || "0 段"}）`;
+    if (todo.length) return `execute 第一步：交出 P${todo[0]}（Plan 分 ${total} 段，已提交 ${done}）`;
     if (st.reviewScope) return "审查做到一半（已有「范围与测试」的修改）：审查的会话从 review.md 第三步接着做";
     return "execute 第二步：交出审查";
   }
@@ -308,8 +325,10 @@ function format(st) {
 }
 
 function formatRoadmap(base, roadmap, hasOverview) {
-  if (!hasOverview) return `${base} 上没有 docs/planning/OVERVIEW.md（还没跑过 bootstrap）`;
-  const out = [`路线图里还没做完的 step（${base}），按顺序：`];
+  if (!hasOverview) return `${base} 上没有 docs/planning/OVERVIEW.md（还没跑过 bootstrap）\n还是骨架：是`;
+  // 骨架：bootstrap 还没填过，路线图里一行「状态」都没有。路线图走完时条目都删了，但 milestone 还带着状态
+  const skeleton = ![...roadmap.steps, ...roadmap.milestones].some((x) => x.status);
+  const out = [`还是骨架：${skeleton ? "是（路线图里没有一行「状态」，没跑过 bootstrap）" : "否"}`, `路线图里还没做完的 step（${base}），按顺序：`];
   if (!roadmap.steps.length) out.push("  没有");
   roadmap.steps.forEach((s, i) => {
     out.push(`  ${i + 1}. Step ${s.n}：${s.title}｜状态：${s.status || "没写"}${s.deps ? `｜依赖：${s.deps}` : ""}${s.discuss ? `｜先讨论：${s.discuss}` : ""}`);

@@ -135,6 +135,16 @@ check("只有「范围与测试」：审查做到一半", /审查做到一半/.t
 r.commit("Step 3 Execute: review fixes（代码审查）");
 check("两个 review fixes 都在：从第三步接着做", /第三步起/.test(next(r)) && status(r.root, "3").reviewCode);
 r = repo([{ n: "3" }]);
+step3(r, ["Step 3 Plan: 导出"], 2);
+r.write("docs/planning/STEPS/03-export.md", "# Step 3\n\n## Plan\n\n### 执行分段\n#### P1 第一段\n#### P2 第二段\n\n### 文档影响\n无\n");
+r.commit("Step 3 Plan: 修订（换了分段的写法）");
+r.commit("Step 3 Execute: 一（P1）");
+st = status(r.root, "3");
+check("有「执行分段」却数不出 **P{k}：：不猜成 1 段，让会话读 step 文件", st.segmentsTotal === null && /^数不出 Plan 分几段/.test(st.next) && !/第二步：交出审查/.test(st.next));
+r = repo([{ n: "3" }]);
+step3(r, ["Step 3 Plan: 导出", "Step 3 Execute: 一（P1）", "Step 3 Execute: 二（P2）", "Step 3 Execute: 三（P3）"], 2);
+check("提交过的段比数出来的多：同样按数不出算", status(r.root, "3").segmentsTotal === null && /数不出 Plan 分几段/.test(next(r)));
+r = repo([{ n: "3" }]);
 step3(r, ["Step 3 Plan: 导出"], 0);
 check("Plan 没有「执行分段」：只有 P1", status(r.root, "3").segmentsTotal === 1 && /交出 P1（Plan 分 1 段/.test(next(r)));
 r.commit("Step 3 Execute: 全部（P1）");
@@ -214,7 +224,23 @@ st = status(r.root, "3");
 check("分支检出在别的工作树里：不能切，报出在哪", !st.switch.ok && /别的工作树/.test(st.switch.why));
 r.git("worktree", "remove", "--force", wt);
 r.write(".claude/workflow-phase", "execute");
-check("阶段标记照实报", status(r.root, "3").tree.marker === "execute");
+check("阶段标记照实报；不在这个 step 的分支上时不影响「接着做」", status(r.root, "3").tree.marker === "execute" && !/^先处理/.test(next(r)));
+r.git("checkout", "-q", "feat/step-03-export");
+check("在 step 分支上有阶段标记：先指到「已经交出过的不重新交出」", /^先处理：工作树有阶段标记 execute/.test(next(r)) && /然后：/.test(next(r)));
+fs.rmSync(path.join(r.root, ".claude/workflow-phase"));
+r.write("src/a.ts", "x");
+r.git("stash", "push", "-q", "-u", "-m", "step-03 大偏离：存法换了");
+check("有大偏离时暂存的代码：先指到讲暂存的那一条", /^先处理：有大偏离时暂存的代码/.test(next(r)) && status(r.root, "3").stashes.length === 1);
+r.git("stash", "drop", "-q");
+r.git("checkout", "-q", "main");
+r.write("docs/planning/STEPS/03-export.md", "main 上的另一版\n");
+r.commit("main 上改了同一个文件");
+r.git("checkout", "-q", "feat/step-03-export");
+try {
+  r.git("merge", "main");
+} catch {}
+check("合并停在半路：先把冲突合完", /^先处理：合并停在半路/.test(next(r)) && status(r.root, "3").tree.merging);
+r.git("merge", "--abort");
 r = repo([{ n: "3" }]);
 r.git("branch", "attempt/step-03-export");
 check("只有留底分支：回滚过，重新 plan", /回滚过/.test(next(r)));
@@ -222,7 +248,14 @@ check("只有留底分支：回滚过，重新 plan", /回滚过/.test(next(r)))
 // ---- 命令行 ----
 r = repo([{ n: "3", title: "导出", status: "plan 已定稿" }, { n: "4", title: "分享" }]);
 let out = spawnSync(process.execPath, [path.join(__dirname, "step-status.cjs"), "--roadmap"], { cwd: r.root, encoding: "utf8" });
-check("--roadmap：按顺序列出，报当前与下一个 step、待拆的 milestone", out.status === 0 && out.stdout.includes("1. Step 3：导出｜状态：plan 已定稿") && out.stdout.includes("当前 step：3；下一个 step：4") && out.stdout.includes("Milestone 1（Excel 导出）"));
+check("--roadmap：按顺序列出，报当前与下一个 step、待拆的 milestone", out.status === 0 && out.stdout.includes("1. Step 3：导出｜状态：plan 已定稿") && out.stdout.includes("当前 step：3；下一个 step：4") && out.stdout.includes("Milestone 1（Excel 导出）") && out.stdout.includes("还是骨架：否"));
+r = repo([]);
+out = spawnSync(process.execPath, [path.join(__dirname, "step-status.cjs"), "--roadmap"], { cwd: r.root, encoding: "utf8" });
+check("--roadmap：路线图走完了（没有 step 条目，milestone 还带着状态）不算骨架", out.stdout.includes("还是骨架：否") && out.stdout.includes("当前 step：没有"));
+r.write("docs/planning/OVERVIEW.md", "# 总览\n\n## 路线图\n\n### Step 0：可运行骨架\n\n## 待决\n");
+r.commit("骨架");
+out = spawnSync(process.execPath, [path.join(__dirname, "step-status.cjs"), "--roadmap"], { cwd: r.root, encoding: "utf8" });
+check("--roadmap：路线图里一行「状态」都没有：是骨架", out.stdout.includes("还是骨架：是"));
 out = spawnSync(process.execPath, [path.join(__dirname, "step-status.cjs"), "3"], { cwd: path.join(r.root, "docs"), encoding: "utf8" });
 check("从子目录跑：照样报，最后一行是「接着做」", out.status === 0 && /接着做：/.test(out.stdout.trim().split("\n").pop()));
 out = spawnSync(process.execPath, [path.join(__dirname, "step-status.cjs"), "abc"], { cwd: r.root, encoding: "utf8" });

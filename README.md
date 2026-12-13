@@ -383,7 +383,7 @@ execute 单 session 装不下的 step 由 plan 拆成 P1/P2… 执行段（按�
 │   ├── ci-wait.sh                   # 等 HEAD 这份代码在当前分支上那一轮 CI 的结果（execute / hotfix 调用）
 │   ├── ci-code-hash.sh              # 代码指纹：全部文件去掉不触发 CI 的路径后取 hash，ci-wait 按它找 run
 │   ├── step-status.cjs              # 按 git 报一个 step 做到哪了、该从哪一步接着做；--roadmap 列路线图里没做完的 step（execute / plan / advance 调用）
-│   ├── step-status.test.cjs         # step-status 自测（node 运行，53 用例，需要 git）
+│   ├── step-status.test.cjs         # step-status 自测（node 运行，60 用例，需要 git）
 │   ├── doc-load.cjs                 # 量读写代码时自动读进多少文档；--over 报哪几份超了报警线，--edits 报 execute 改写了哪些已有规范
 │   └── doc-load.test.cjs            # doc-load 自测（node 运行，73 用例，需要 git）
 └── .github/ci.yml.example           # CI 模板：推 step 分支与 main 时跑测试、类型检查 / 构建、e2e（bootstrap 实例化为 workflows/ci.yml）
