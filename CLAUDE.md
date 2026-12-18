@@ -39,17 +39,17 @@
 
 ## 工作流程
 
-项目启动跑一次 `/bootstrap`，之后每个 step 走 **Plan → Execute**，都从 plan 开始；小改动走 hotfix，路线图变化走 roadmap。收到触发语必须调用对应 skill 按其步骤执行，不要直接开工。自然语言（`plan step 3`）与斜杠形式等价，触发语后的补充说明是该阶段的特殊关注点。不在任何阶段中时，用户要改代码或提新需求却没给触发语，同样不直接开工：按 hotfix 的适用判据判断，小改动提议走 `/hotfix`，新需求、砍功能、拆 milestone、调顺序提议走 `/roadmap`，其余提议开正式 step；`docs/planning/` 还是骨架（尚未 bootstrap）时，提议先跑 `/bootstrap`。
+项目启动跑一次 `/bootstrap`，之后每个 step 走 **Plan → Execute**，都从 plan 开始；小改动走 hotfix，路线图变化走 roadmap。收到触发语必须调用对应 skill 按其步骤执行，不要直接开工。自然语言（`plan step 3`）与斜杠形式等价，触发语后的补充说明是该阶段的特殊关注点。下表只是索引，每个触发做什么、怎么做以对应的 skill 为准。不在任何阶段中时，用户要改代码或提新需求却没给触发语，同样不直接开工：按 hotfix 的适用判据判断，小改动提议走 `/hotfix`，新需求、砍功能、拆 milestone、调顺序提议走 `/roadmap`，其余提议开正式 step；`docs/planning/` 还是骨架（尚未 bootstrap）时，提议先跑 `/bootstrap`。
 
 | 触发 | 做什么 |
 |---|---|
-| `/bootstrap` | 项目启动（仅一次）：读用户给的简介与事先备好的 `docs/brief/`、`docs/design-reference/`（缺的补问），实例化文档、rules、CI 与 Step 0 plan。用完后用户说「删掉 bootstrap」时按它末尾一节删 |
-| `/plan-step N` | 先读代码、写完 step 文件的 Plan 节，再把要用户定的事一次问完、写进决议，没有要问的直接定稿、不等确认；路线图写明要先讨论的 step 先问再写。含路线图对齐闸门。上一个 step 审查做完、还没合并时可以提前 plan（在另一份代码副本里），合并后由 execute 开头定稿 |
-| `/execute-step N` | 按 step 文件写代码，功能与行为不超出 Plan、代码怎么组织由 Claude 定：主会话把各段与审查依次交给子会话（放不进代码的知识由写代码的段随代码写，审查时核对；原先要问用户的小事按推荐定、验收时列出），CI 通过后请用户验收，用户要改的当场改，当场改不了的大改动排成后面的 step 或回滚；验收通过后主会话自己收尾：记路线图与留给后面 step 的事，这个 step 改过的文档超过报警线的先交给子会话压缩，再建 PR 并合并。`/execute-step N Pk`、`/execute-step N review` 单独跑一段、审查。交给子会话用的是 T3 Code 的工具，会话里没有时由用户新开会话跑这几句 |
-| `/compress-docs` | 压缩文档：超过报警线的 ARCHITECTURE、域笔记、规范与前置提示文件删、并、挪、拆，再派只读 subagent 核对。只改文档；execute 主会话收尾时把 step 改过又超线的几份交给子会话，在 step 分支上、合并之前压，没压成不拦合并；用户手动跑时在 main 上压，不点名文件就压整个项目里超线的 |
-| `/hotfix <描述>` | 小改动快速通道，判据见 skill |
-| `/advance` | 总会话（可选；开会话要 T3 Code，没有时只告诉用户下一句跑什么）：按路线图把下一个 step 的 plan、execute 各开成一个会话，做完接着开下一个；当前 step 等验收时提前开下一个 step 的 plan。哪个会话在等用户，就告诉用户去那个会话说。只排工，不碰代码、不切分支。不用它时照旧自己开会话跑各阶段 |
-| `/roadmap <描述>` | 新需求 / 砍功能 / 拆 milestone / 拆合 step / 调顺序 / 中途插入 step（编号如 10a）。拆出 step 时问清用户已定的事、明确不做的事、要不要先讨论 |
+| `/bootstrap` | 项目启动，只跑一次 |
+| `/plan-step N` | 写 Step N 的 Plan，不写代码 |
+| `/execute-step N` | 按 Plan 写代码、审查、等 CI、请用户验收，验收后收尾并合并 |
+| `/compress-docs` | 压缩超过报警线的文档 |
+| `/hotfix <描述>` | 小改动快速通道 |
+| `/advance` | 总会话（可选）：按路线图把各 step 的 plan、execute 逐个开成会话 |
+| `/roadmap <描述>` | 改路线图：新需求、砍功能、拆 milestone、拆合 step、调顺序、中途插入 step（编号如 10a） |
 
 Execute 的权威输入是 step 文件，不是对话：plan 时用户的回答须回写 step 文件，execute 的收尾以 commit 正文为准。plan 与 execute 之间开新会话或 `/clear`（小 step 可以同会话连跑）。resume 或 compact 后按 SessionStart 的提示重新调用当前阶段的 skill；新会话接着做未完成的阶段（如隔天继续回答 plan 的问题）同样先重新调用该阶段的 skill，它的「续接」说明会从中断处接上。bootstrap 不设阶段标记，execute 主会话在等用户验收、等 CI、收尾时工作树也没有标记，这两种情况 resume 或 compact 后没有提示，同样自己重新调用当前的 skill（execute 主会话是 `/execute-step N`）。
 
